@@ -5,11 +5,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +36,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -165,8 +166,11 @@ private fun ReadyRoot(vm: AppViewModel) {
 
 @Composable
 private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFocus: FocusRequester, blocked: Boolean) {
+    val browseModifier = Modifier.fillMaxSize().focusProperties {
+        onEnter = { if (blocked) cancelFocusChange() }
+    }.focusGroup()
     if (!LocalIsTv.current) {
-        Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Row(browseModifier.safeDrawingPadding()) {
             Rail(vm, railFocus)
             Box(Modifier.weight(1f).fillMaxSize().padding(start = 8.dp, end = 12.dp, top = 8.dp)) {
                 ContentPane(vm)
@@ -174,17 +178,12 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
         }
         return
     }
-    Box(
-        Modifier.fillMaxSize().focusProperties {
-            // While a modal or the mode picker is up, D-pad focus cannot wander into the page beneath.
-            onEnter = { if (blocked) cancelFocusChange() }
-        },
-    ) {
+    Box(browseModifier) {
         if (vm.page == Page.FEED && !vm.mode.vertical) HeroBackdrop(vm)
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(start = TvDims.overscanH + TvDims.railCollapsed + TvDims.gap, end = TvDims.overscanH, top = TvDims.overscanV)
+                .padding(start = TvDims.overscanH + TvDims.railWidth + TvDims.gap, end = TvDims.overscanH, top = TvDims.overscanV)
                 .focusRequester(contentFocus)
                 .focusRestorer()
                 .onFocusChanged { if (it.hasFocus) vm.intent(UiIntent.FocusedContent) },
@@ -222,8 +221,8 @@ private fun ContentPane(vm: AppViewModel) {
 
 @Composable
 private fun ModePickerOverlay(vm: AppViewModel) {
-    val first = remember { FocusRequester() }
-    val isTv = LocalIsTv.current
+    val cardFocus = remember { Mode.entries.map { FocusRequester() } }
+    val inputMode = LocalInputModeManager.current.inputMode
     OverlayFrame(Color(0xE6000000), { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }) {
         Column(
             modifier = Modifier.pointerInput(Unit) { detectTapGestures {} },
@@ -231,12 +230,13 @@ private fun ModePickerOverlay(vm: AppViewModel) {
         ) {
             Text("切换模式", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
             Text("模式会记住各自的浏览位置", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim, modifier = Modifier.padding(top = 6.dp, bottom = 24.dp))
-            LazyRow(
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.focusRestorer(first),
-                contentPadding = PaddingValues(horizontal = if (isTv) 0.dp else 16.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                itemsIndexed(Mode.entries) { _, m ->
+                // Keep all seven focus targets available, even when some cards are outside the viewport.
+                Mode.entries.forEachIndexed { index, m ->
                     val info = vm.modeInfo(m)
                     val accent = accentOf(m, info)
                     CompositionLocalProvider(LocalAccent provides accent) {
@@ -245,7 +245,14 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                                 vm.chooseMode(m)
                                 vm.intent(UiIntent.ModeChosen)
                             },
-                            modifier = Modifier.size(width = 112.dp, height = 150.dp).let { if (m == vm.mode) it.focusRequester(first) else it },
+                            modifier = Modifier.size(width = 112.dp, height = 150.dp)
+                                .focusRequester(cardFocus[index])
+                                .focusProperties {
+                                    left = cardFocus.getOrElse(index - 1) { FocusRequester.Cancel }
+                                    right = cardFocus.getOrElse(index + 1) { FocusRequester.Cancel }
+                                    up = FocusRequester.Cancel
+                                    down = FocusRequester.Cancel
+                                },
                             shape = RoundedCornerShape(16.dp),
                         ) {
                             Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -272,9 +279,11 @@ private fun ModePickerOverlay(vm: AppViewModel) {
             }
         }
     }
-    if (isTv) LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { first.requestFocus() }
+    LaunchedEffect(inputMode) {
+        if (inputMode == InputMode.Keyboard) {
+            withFrameNanos { }
+            cardFocus[vm.mode.ordinal].requestFocus()
+        }
     }
 }
 

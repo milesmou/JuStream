@@ -18,12 +18,10 @@ import dev.margbug.mydouyin.tv.core.ModeInfo
 object TvDims {
     val overscanH = 48.dp
     val overscanV = 27.dp
-    val railCollapsed = 64.dp
-    val railExpanded = 210.dp
+    val railWidth = 80.dp
     val focusBorder = 3.dp
     val focusGlowElevation = 14.dp
     const val FOCUS_SCALE = 1.06f
-    const val FOCUS_ANIM_MS = 160
     const val MARQUEE_DELAY_MS = 600
     const val HERO_DEBOUNCE_MS = 400L
     val gap = 16.dp

@@ -1,4 +1,13 @@
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.util.Properties
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 
 plugins {
     id("com.android.application")
@@ -20,6 +29,78 @@ if (api22) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build/api22"))
 }
 
+val firstVersionCode = 1
+
+abstract class ApkVersionCounter : BuildService<ApkVersionCounter.Parameters>, AutoCloseable {
+    interface Parameters : BuildServiceParameters {
+        val counterFile: RegularFileProperty
+    }
+
+    private val counterFile get() = parameters.counterFile.get().asFile.toPath()
+    private var lockChannel: FileChannel? = null
+    private var last = 0
+
+    fun reserve(count: Int, firstCode: Int): IntRange {
+        // Hold the lock until this Gradle invocation ends so two packagers
+        // cannot reserve the same codes from one checkout.
+        val channel = FileChannel.open(counterFile.resolveSibling(".apk-version-code.lock"), CREATE, WRITE)
+        lockChannel = channel
+        channel.lock()
+        last = if (Files.exists(counterFile)) Files.readString(counterFile).trim().toInt() else firstCode - 1
+        require(last in 0..(2_100_000_000 - count)) { "Invalid Android version code counter: $last" }
+        return (last + 1)..(last + count)
+    }
+
+    fun completed(code: Int) {
+        if (code <= last) return
+        val temp = Files.createTempFile(counterFile.parent, ".apk-version-code.", ".tmp")
+        try {
+            Files.writeString(temp, "$code\n")
+            Files.move(temp, counterFile, ATOMIC_MOVE, REPLACE_EXISTING)
+            last = code
+        } finally {
+            Files.deleteIfExists(temp)
+        }
+    }
+
+    override fun close() {
+        lockChannel?.close()
+    }
+}
+
+val apkCounter = gradle.sharedServices.registerIfAbsent("apkVersionCounter", ApkVersionCounter::class.java) {
+    parameters.counterFile.set(rootProject.layout.projectDirectory.file(".apk-version-code"))
+    maxParallelUsages.set(1)
+}
+
+val apkTasks = mutableSetOf<String>()
+val versionCodes = mutableMapOf<String, Int>()
+androidComponents.onVariants { variant ->
+    val taskPath = project.path + ":package" + variant.name.replaceFirstChar { it.uppercaseChar() }
+    apkTasks += taskPath
+    variant.outputs.forEach { output ->
+        output.versionCode.set(providers.provider { versionCodes[taskPath] ?: firstVersionCode })
+    }
+    tasks.matching { it.path == taskPath }.configureEach {
+        usesService(apkCounter)
+        outputs.upToDateWhen { false }
+        outputs.doNotCacheIf("Packaging advances the local Android version code") { true }
+        doLast { apkCounter.get().completed(versionCodes.getValue(taskPath)) }
+    }
+}
+
+// Reserve once for each APK in the actual task graph, after dry runs and
+// compilation-only invocations have been ruled out.
+gradle.taskGraph.whenReady {
+    val packaging = allTasks.map { it.path }.filter { it in apkTasks }
+    if (!gradle.startParameter.isDryRun && packaging.isNotEmpty()) {
+        packaging.zip(apkCounter.get().reserve(packaging.size, firstVersionCode)).forEach { (path, code) ->
+            versionCodes[path] = code
+            logger.lifecycle("$path will use Android versionCode $code")
+        }
+    }
+}
+
 android {
     namespace = "dev.margbug.mydouyin.tv"
     // AndroidX dependencies require a newer compile SDK than targetSdk 35.
@@ -28,18 +109,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.margbug.mydouyin.tv"
+        applicationId = "com.tv.justream"
         minSdk = if (api22) 22 else 23
         if (api22) applicationIdSuffix = ".legacy"
         targetSdk = 35
-        // The desktop app's version (mygo.json), so a release names both alike:
-        // 0.2.73 is versionCode 273 (major*10000 + minor*100 + patch).
-        val desktop = Regex("\"version\"\\s*:\\s*\"(\\d+)\\.(\\d+)\\.(\\d+)\"")
-            .find(rootProject.file("../../mygo.json").readText())
-            ?: error("no version in mygo.json")
-        val (major, minor, patch) = desktop.destructured
-        versionCode = major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
-        versionName = "$major.$minor.$patch-tv" + if (api22) "-api22" else ""
+        versionCode = firstVersionCode
+        versionName = "0.1.0" + if (api22) "-api22" else ""
         // Package arm64-v8a only.
         ndk {
             abiFilters += listOf("arm64-v8a")

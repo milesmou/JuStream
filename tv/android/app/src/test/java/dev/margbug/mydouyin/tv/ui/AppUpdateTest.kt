@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** #304: what 版本与更新 shows for each answer of the core's check and download. */
 class AppUpdateTest {
-    private val found = TvUpdate(current = "0.2.90", latest = "0.2.91", newer = true, notes = "- **画质** 修复", asset = "mydouyin-tv-0.2.91-armeabi-v7a.apk")
+    private val found = TvUpdate(current = "0.2.90", latest = "0.2.91", newer = true, notes = "- **画质** 修复", asset = "justream-tv-0.2.91-armeabi-v7a.apk")
 
     @Test
     fun aCheckFindsTheReleaseOrSaysTheBoxIsCurrent() {

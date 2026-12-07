@@ -15,8 +15,8 @@ import (
 
 // The names v0.2.91 published, as SHA256SUMS lists them.
 var releasedAPKs = []string{
-	"mydouyin-tv-0.2.91-arm64-v8a.apk", "mydouyin-tv-0.2.91-armeabi-v7a.apk", "mydouyin-tv-0.2.91-universal.apk",
-	"mydouyin-tv-api22-0.2.91-arm64-v8a.apk", "mydouyin-tv-api22-0.2.91-armeabi-v7a.apk", "mydouyin-tv-api22-0.2.91-universal.apk",
+	"justream-tv-0.2.91-arm64-v8a.apk", "justream-tv-0.2.91-armeabi-v7a.apk", "justream-tv-0.2.91-universal.apk",
+	"justream-tv-api22-0.2.91-arm64-v8a.apk", "justream-tv-api22-0.2.91-armeabi-v7a.apk", "justream-tv-api22-0.2.91-universal.apk",
 }
 
 func sumsOf(names ...string) map[string]string {
@@ -53,7 +53,7 @@ func TestVersionsCompareByNumber(t *testing.T) {
 }
 
 func TestLatestTVVersionReadsTheVariantsAPKNames(t *testing.T) {
-	sums := sumsOf(append(releasedAPKs, "mydouyin-tv-0.2.100-universal.apk", "mydouyin-tv-api22-0.2.95-universal.apk")...)
+	sums := sumsOf(append(releasedAPKs, "justream-tv-0.2.100-universal.apk", "justream-tv-api22-0.2.95-universal.apk", "mydouyin-tv-9.9.9-universal.apk")...)
 	if got := latestTVVersion(sums, false); got != "0.2.100" {
 		t.Errorf("standard latest = %s", got)
 	}
@@ -74,14 +74,14 @@ func TestPickTVAssetFollowsTheDevicesABIsAndTheInstalledVariant(t *testing.T) {
 		abis   []string
 		want   string
 	}{
-		{"64-bit box, API 34", all, false, []string{"arm64-v8a", "armeabi-v7a", "armeabi"}, "mydouyin-tv-0.2.91-arm64-v8a.apk"},
-		{"64-bit chip on a 32-bit system, API 28", all, false, []string{"armeabi-v7a", "armeabi"}, "mydouyin-tv-0.2.91-armeabi-v7a.apk"},
-		{"Android 5.1 box, API 22", all, true, []string{"armeabi-v7a", "armeabi"}, "mydouyin-tv-api22-0.2.91-armeabi-v7a.apk"},
-		{"api22 package on a newer system keeps its variant", all, true, []string{"arm64-v8a", "armeabi-v7a"}, "mydouyin-tv-api22-0.2.91-arm64-v8a.apk"},
-		{"x86 box", all, false, []string{"x86_64", "x86"}, "mydouyin-tv-0.2.91-universal.apk"},
-		{"no ABIs reported", all, false, nil, "mydouyin-tv-0.2.91-universal.apk"},
-		{"missing split falls to the next ABI", sumsOf("mydouyin-tv-0.2.91-armeabi-v7a.apk"), false, []string{"arm64-v8a", "armeabi-v7a"}, "mydouyin-tv-0.2.91-armeabi-v7a.apk"},
-		{"nothing this box runs", sumsOf("mydouyin-tv-0.2.91-arm64-v8a.apk"), false, []string{"armeabi-v7a"}, ""},
+		{"64-bit box, API 34", all, false, []string{"arm64-v8a", "armeabi-v7a", "armeabi"}, "justream-tv-0.2.91-arm64-v8a.apk"},
+		{"64-bit chip on a 32-bit system, API 28", all, false, []string{"armeabi-v7a", "armeabi"}, "justream-tv-0.2.91-armeabi-v7a.apk"},
+		{"Android 5.1 box, API 22", all, true, []string{"armeabi-v7a", "armeabi"}, "justream-tv-api22-0.2.91-armeabi-v7a.apk"},
+		{"api22 package on a newer system keeps its variant", all, true, []string{"arm64-v8a", "armeabi-v7a"}, "justream-tv-api22-0.2.91-arm64-v8a.apk"},
+		{"x86 box", all, false, []string{"x86_64", "x86"}, "justream-tv-0.2.91-universal.apk"},
+		{"no ABIs reported", all, false, nil, "justream-tv-0.2.91-universal.apk"},
+		{"missing split falls to the next ABI", sumsOf("justream-tv-0.2.91-armeabi-v7a.apk"), false, []string{"arm64-v8a", "armeabi-v7a"}, "justream-tv-0.2.91-armeabi-v7a.apk"},
+		{"nothing this box runs", sumsOf("justream-tv-0.2.91-arm64-v8a.apk"), false, []string{"armeabi-v7a"}, ""},
 	} {
 		if got := pickTVAsset(tc.sums, "0.2.91", tc.legacy, tc.abis); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
@@ -106,7 +106,7 @@ func fakeRelease(t *testing.T, version string, corrupt, stall string) {
 		switch {
 		case name == "SHA256SUMS":
 			fmt.Fprint(w, sums.String())
-		case name == "update-linux-amd64.json":
+		case name == "update-windows-amd64.json":
 			fmt.Fprintf(w, `{"version":%q,"notes":"- 电视版可以在设置里更新\n"}`, version)
 		case name == stall:
 			w.Header().Set("Content-Length", "1000000")
@@ -147,7 +147,7 @@ func TestUpdateCheckDownloadsTheBoxsAPKAndChecksIt(t *testing.T) {
 	if st := call(t, c, "GET", "/api/v1/update?abis=armeabi-v7a,armeabi", nil, &u); st != 200 {
 		t.Fatalf("check = %d", st)
 	}
-	if !u.Newer || u.Current != "0.2.91" || u.Latest != "0.2.92" || u.Asset != "mydouyin-tv-0.2.92-armeabi-v7a.apk" || !strings.Contains(u.Notes, "设置里更新") {
+	if !u.Newer || u.Current != "0.2.91" || u.Latest != "0.2.92" || u.Asset != "justream-tv-0.2.92-armeabi-v7a.apk" || !strings.Contains(u.Notes, "设置里更新") {
 		t.Fatalf("update = %+v", u)
 	}
 	// An APK of an earlier update is cleared.
@@ -167,17 +167,17 @@ func TestUpdateCheckDownloadsTheBoxsAPKAndChecksIt(t *testing.T) {
 	if _, err := os.Stat(d.Path + ".part"); !os.IsNotExist(err) {
 		t.Errorf(".part left behind: %v", err)
 	}
-	if st := call(t, c, "POST", "/api/v1/update/download", map[string]string{"asset": "mydouyin-tv-9.9.9-universal.apk"}, nil); st != 400 {
+	if st := call(t, c, "POST", "/api/v1/update/download", map[string]string{"asset": "justream-tv-9.9.9-universal.apk"}, nil); st != 400 {
 		t.Errorf("unchecked asset = %d", st)
 	}
 }
 
 func TestUpdateRejectsACorruptAPKAndCancelLeavesNothing(t *testing.T) {
-	fakeRelease(t, "0.2.92", "mydouyin-tv-api22-0.2.92-universal.apk", "mydouyin-tv-api22-0.2.92-arm64-v8a.apk")
+	fakeRelease(t, "0.2.92", "justream-tv-api22-0.2.92-universal.apk", "justream-tv-api22-0.2.92-arm64-v8a.apk")
 	c := startCore(t, Config{AppVersion: "0.2.91-tv-api22"})
 	var u TVUpdate
 	call(t, c, "GET", "/api/v1/update?abis=x86", nil, &u)
-	if u.Asset != "mydouyin-tv-api22-0.2.92-universal.apk" {
+	if u.Asset != "justream-tv-api22-0.2.92-universal.apk" {
 		t.Fatalf("api22 x86 asset = %q", u.Asset)
 	}
 	call(t, c, "POST", "/api/v1/update/download", map[string]string{"asset": u.Asset}, nil)

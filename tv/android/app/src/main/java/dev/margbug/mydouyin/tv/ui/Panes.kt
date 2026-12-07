@@ -392,6 +392,9 @@ fun SettingsPane(vm: AppViewModel) {
     CompositionLocalProvider(LocalBringIntoViewSpec provides PivotSpec(0.4f)) {
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = if (isTv) 120.dp else 20.dp, end = if (isTv) 120.dp else 0.dp)) {
             item { Text("设置", style = MaterialTheme.typography.headlineSmall, color = TvColors.text) }
+            item { SettingsHeader("连接设备") }
+            item { SettingRow("手机扫码助手", "显示二维码", vm::openPhoneRemote) }
+            item { SettingRow("桌面伴侣", "配对与同步", vm::openCompanionSettings) }
             item { SettingsHeader("播放") }
             item { SettingRow("自动连播下一集", onOff(s.autoplayNext)) { set { it.copy(autoplayNext = !it.autoplayNext) } } }
             item { SettingRow("跳过片头片尾", onOff(s.skipIntroOutro)) { set { it.copy(skipIntroOutro = !it.skipIntroOutro) } } }

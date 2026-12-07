@@ -17,6 +17,7 @@
 
 - **品牌与图标**：中文名改为 **聚合视频（JuStream）**，重设计桌面端、托盘与 Android TV 应用图标及电视横幅（保留各内容模式独立图标）。
 - **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）与 **Android TV `arm64-v8a` 单包**。
-- **更新检测源切换**：桌面端与 Android TV 更新源切换至本仓库 GitHub Releases（`milesmou/JuStream`），Android TV 端默认经 GitHub 代理地址（`gh-proxy.com`）拉取更新并在失败时回退直连 GitHub。
+- **更新检测源切换**：Windows 与 Android TV 从本仓库 GitHub Releases（`milesmou/JuStream`）检查并下载更新，依次尝试 `gh-proxy.com`、`ghproxy.net` 和 GitHub 直连。每条线路最多等待响应头 3 秒。
 - **Android TV 焦点体验优化**：强化焦点选中态（`3dp` 白色高亮边框、主题色外发光、更高对比度聚焦底色），并修复触屏设备使用遥控器/方向键时无焦点框的问题。
 - **Android 签名证书**：内置平台测试签名证书（`tv/android/platform-test.jks` 与 `tv/android/keystore.properties`）并随仓库跟踪，保证后续在线覆盖升级签名一致。
+- **Android 版本**：包名为 `com.tv.justream`，版本名从 `0.1.0` 开始。Gradle 打包 APK 时从 `versionCode 1` 起逐包分配版本码，计数保存在本地 `tv/android/.apk-version-code`。发布打包应沿用同一个计数文件。

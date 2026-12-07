@@ -7,14 +7,14 @@
 #   ./scripts/build-android-tv.sh [--api22] [--skip-core] [--test] [--release-dir DIR] [debug|release]
 #
 #   --api22        build the Android 5.1 (API 22) APKs instead: package
-#                  dev.margbug.mydouyin.tv.legacy, its own Go core built for
+#                  com.tv.justream.legacy, its own Go core built for
 #                  API 22, output under tv/android/app/build/api22, released
-#                  as mydouyin-tv-api22-<version>-<abi>.apk (#144)
+#                  as justream-tv-api22-<version>-<abi>.apk (#144)
 #   --skip-core    keep whatever .so is already in jniLibs (an APK without one
 #                  starts, then shows "内核缺失" instead of the app)
 #   --test         run the JVM unit tests (testDebugUnitTest) before assembling
 #   --release-dir  copy the signed arm64-v8a release APK into DIR/android-tv as
-#                  mydouyin-tv-<version>-arm64-v8a.apk, where publish-release.sh
+#                  justream-tv-<version>-arm64-v8a.apk, where publish-release.sh
 #                  uploads it with the desktop release built into DIR
 #
 # Environment: JAVA_HOME (default: Homebrew OpenJDK 21), ANDROID_HOME (default:
@@ -54,12 +54,12 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 gradle=(./gradlew --console=plain)
 app_build="$APP/app/build"
 core_libs="$APP/app/src/main/jniLibs"
-asset_prefix=mydouyin-tv
+asset_prefix=justream-tv
 if [[ $API22 -eq 1 ]]; then
 	gradle+=(-Papi22=true)
 	app_build="$APP/app/build/api22"
 	core_libs="$APP/app/build/api22-jni"
-	asset_prefix=mydouyin-tv-api22
+	asset_prefix=justream-tv-api22
 fi
 
 if [[ $SKIP_CORE -eq 0 ]]; then
@@ -106,7 +106,7 @@ if [[ -n $RELEASE_DIR ]]; then
 		echo "refusing to publish unsigned APKs: a TV cannot install them" >&2
 		exit 1
 	fi
-	version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mygo.json")
+	version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["elements"][0]["versionName"].split("-", 1)[0])' "$out/output-metadata.json")
 	mkdir -p "$RELEASE_DIR/android-tv"
 	apk="$out/app-release.apk"
 	[[ -f $apk ]] || { echo "missing $apk" >&2; exit 1; }

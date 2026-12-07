@@ -346,9 +346,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return apply(RemoteMachine.onKey(remote, input))
     }
 
-    /** Back inside a pane with its own depth (disk folders, the pairing pad, the T9 letter picker) steps back there first. */
+    /** Back inside a pane with its own depth steps back there first. */
     private fun backInsidePage(): Boolean = when {
         page == Page.COMPANION && pairing != null -> { cancelPairing(); true }
+        page == Page.COMPANION -> {
+            showPage(Page.SETTINGS)
+            run(Effect.FocusContent)
+            true
+        }
         page == Page.SEARCH && search.picking != null -> { cancelPick(); true }
         page == Page.FEED && currentChannel()?.kind == ChannelKind.DISK && disk != null -> diskUp()
         else -> false
@@ -560,6 +565,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Page.SEARCH -> if (search.suggest.hot.isEmpty()) loadSuggest()
             Page.FEED -> Unit
         }
+    }
+
+    fun openCompanionSettings() {
+        showPage(Page.COMPANION)
+        run(Effect.FocusContent)
     }
 
     fun feedKey(m: Mode, channel: String) = "${m.id}/$channel"

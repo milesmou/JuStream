@@ -24,11 +24,10 @@ import (
 // Its SHA256SUMS names every APK, mydouyin-tv[-api22]-<version>-<abi>.apk,
 // with its hash, and a desktop update manifest carries the release notes.
 // The core fetches them, not the app: its TLS and CA bundle work on API 22
-// boxes, it goes through the TV's proxy, and a reset connection to R2 is
-// retried on GitHub (netproxy.WithReleaseMirror).
+// boxes and its HTTP client can try several GitHub release mirrors.
 
-// releaseBase is where the release files are (via GitHub proxy, with direct GitHub fallback); tests point it elsewhere.
-var releaseBase = "https://gh-proxy.com/https://github.com/milesmou/JuStream/releases/latest/download/"
+// Tests point releaseBase at a local server.
+var releaseBase = "https://github.com/milesmou/JuStream/releases/latest/download/"
 
 var updateProxy netproxy.Resolver
 
@@ -75,9 +74,9 @@ func legacyBuild(appVersion string) bool { return strings.HasSuffix(appVersion, 
 
 func tvPrefix(legacy bool) string {
 	if legacy {
-		return "mydouyin-tv-api22-"
+		return "justream-tv-api22-"
 	}
-	return "mydouyin-tv-"
+	return "justream-tv-"
 }
 
 // parseVersion reads 0.2.91 from 0.2.91, v0.2.91, 0.2.91-tv or 0.2.91-tv-api22.
@@ -114,7 +113,7 @@ func compareVersions(a, b string) int {
 }
 
 // latestTVVersion is the newest version among the variant's APK names, as
-// mydouyin-tv-0.2.91-arm64-v8a.apk gives 0.2.91.
+// justream-tv-0.2.91-arm64-v8a.apk gives 0.2.91.
 func latestTVVersion(sums map[string]string, legacy bool) string {
 	prefix, latest := tvPrefix(legacy), ""
 	for name := range sums {
@@ -181,7 +180,7 @@ func releaseGet(ctx context.Context, name string) (*http.Response, error) {
 // checkUpdate is GET /api/v1/update?abis=arm64-v8a,armeabi-v7a.
 func (c *Core) checkUpdate(r *http.Request) (any, error) {
 	_ = updateProxy.Set(c.env.settings.Get().ProxyURL)
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	resp, err := releaseGet(ctx, "SHA256SUMS")
 	if err != nil {
@@ -216,7 +215,7 @@ func (c *Core) checkUpdate(r *http.Request) (any, error) {
 // releaseNotes are the release's notes, from a desktop update manifest of
 // the same version; none when it cannot be read.
 func releaseNotes(ctx context.Context, version string) string {
-	resp, err := releaseGet(ctx, "update-linux-amd64.json")
+	resp, err := releaseGet(ctx, "update-windows-amd64.json")
 	if err != nil {
 		return ""
 	}
@@ -254,7 +253,7 @@ func (c *Core) startDownload(r *http.Request) (any, error) {
 		return u.dl, nil
 	}
 	sum := u.sums[body.Asset]
-	if sum == "" || !strings.HasPrefix(body.Asset, "mydouyin-tv-") {
+	if sum == "" || !strings.HasPrefix(body.Asset, "justream-tv-") {
 		return nil, errBadRequest("先检查更新")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

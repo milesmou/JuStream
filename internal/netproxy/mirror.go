@@ -12,10 +12,8 @@ import (
 // every release is published too. Signatures and SHA-256 sums are checked by
 // the callers, so the file's origin does not matter.
 const (
-	releaseHost     = "dl.imclawd.tech"
-	releasePath     = "/mydouyin/"
-	githubProxyHost = "gh-proxy.com"
-	githubProxyPath = "/https://github.com/"
+	releaseHost = "dl.imclawd.tech"
+	releasePath = "/mydouyin/"
 )
 
 // releaseMirrors maps a file name prefix to the GitHub repository whose
@@ -27,8 +25,8 @@ var releaseMirrors = []struct{ prefix, repo string }{
 	{"tvbox-engine", "margbug01/xiugou-tv"},
 }
 
-// WithReleaseMirror wraps rt so a GET of a release file that fails to
-// connect is fetched from the GitHub release instead.
+// WithReleaseMirror tries acceleration mirrors for public JuStream release
+// assets and retains the legacy R2 fallback for older release URLs.
 func WithReleaseMirror(rt http.RoundTripper) http.RoundTripper {
 	return releaseMirror{rt}
 }
@@ -36,6 +34,9 @@ func WithReleaseMirror(rt http.RoundTripper) http.RoundTripper {
 type releaseMirror struct{ rt http.RoundTripper }
 
 func (m releaseMirror) RoundTrip(req *http.Request) (*http.Response, error) {
+	if isJuStreamRelease(req) {
+		return m.getJuStreamRelease(req)
+	}
 	resp, err := m.rt.RoundTrip(req)
 	if err == nil || req.Method != http.MethodGet || req.Context().Err() != nil {
 		return resp, err
@@ -50,10 +51,6 @@ func (m releaseMirror) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func githubMirror(u *url.URL) *url.URL {
-	if u.Host == githubProxyHost && strings.HasPrefix(u.Path, githubProxyPath) {
-		rawPath := "/" + strings.TrimPrefix(u.Path, githubProxyPath)
-		return &url.URL{Scheme: "https", Host: "github.com", Path: rawPath}
-	}
 	if u.Host != releaseHost || !strings.HasPrefix(u.Path, releasePath) {
 		return nil
 	}
