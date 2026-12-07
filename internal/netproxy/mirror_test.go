@@ -20,11 +20,11 @@ func (f *fakeRT) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func TestReleaseMirrorRetriesOnGitHub(t *testing.T) {
 	for _, tc := range []struct{ url, want string }{
-		{"https://dl.imclawd.tech/mydouyin/update-windows-amd64.json", "https://github.com/margbug01/MyDouyin/releases/latest/download/update-windows-amd64.json"},
-		{"https://dl.imclawd.tech/mydouyin/mydouyin-0.2.76-to-0.2.77-windows-amd64.delta", "https://github.com/margbug01/MyDouyin/releases/latest/download/mydouyin-0.2.76-to-0.2.77-windows-amd64.delta"},
+		{"https://dl.imclawd.tech/mydouyin/update-windows-amd64.json", "https://github.com/milesmou/JuStream/releases/latest/download/update-windows-amd64.json"},
+		{"https://dl.imclawd.tech/mydouyin/mydouyin-0.2.76-to-0.2.77-windows-amd64.delta", "https://github.com/milesmou/JuStream/releases/latest/download/mydouyin-0.2.76-to-0.2.77-windows-amd64.delta"},
 		{"https://dl.imclawd.tech/mydouyin/tvbox-engine.json", "https://github.com/margbug01/xiugou-tv/releases/latest/download/tvbox-engine.json"},
-		{"https://dl.imclawd.tech/mydouyin/SHA256SUMS", "https://github.com/margbug01/MyDouyin/releases/latest/download/SHA256SUMS"},
-		{"https://dl.imclawd.tech/mydouyin/mydouyin-tv-api22-0.2.91-armeabi-v7a.apk", "https://github.com/margbug01/MyDouyin/releases/latest/download/mydouyin-tv-api22-0.2.91-armeabi-v7a.apk"},
+		{"https://dl.imclawd.tech/mydouyin/SHA256SUMS", "https://github.com/milesmou/JuStream/releases/latest/download/SHA256SUMS"},
+		{"https://dl.imclawd.tech/mydouyin/mydouyin-tv-api22-0.2.91-armeabi-v7a.apk", "https://github.com/milesmou/JuStream/releases/latest/download/mydouyin-tv-api22-0.2.91-armeabi-v7a.apk"},
 		{"https://dl.imclawd.tech/mydouyin/hg-playback.json", ""},
 	} {
 		f := &fakeRT{}

@@ -38,7 +38,7 @@ const (
 	tvboxLivePrefix   = "live:"
 	tvboxSearchPrefix = "search:"
 
-	tvboxNeedCompanion = "该片源需要电脑端伴侣的安卓源引擎：在电脑上打开 MyDouyin 的客厅伴侣服务并与电视配对后再试"
+	tvboxNeedCompanion = "该片源需要电脑端伴侣的安卓源引擎：在电脑上打开聚合视频的客厅伴侣服务并与电视配对后再试"
 )
 
 type tvboxMode struct {

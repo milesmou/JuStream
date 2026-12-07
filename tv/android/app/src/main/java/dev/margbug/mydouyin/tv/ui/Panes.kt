@@ -546,7 +546,7 @@ fun CompanionPane(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().padding(top = 8.dp, end = if (LocalIsTv.current) 80.dp else 0.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("桌面 / NAS 伴侣", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
         Text(
-            "电脑上的 MyDouyin 打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，并把 YouTube 签名、抖音/TikTok 签名和 MyTV 引擎交给电脑来跑。电脑关机时电视照常单机使用。",
+            "电脑上的聚合视频打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，并把 YouTube 签名、抖音/TikTok 签名和 MyTV 引擎交给电脑来跑。电脑关机时电视照常单机使用。",
             style = MaterialTheme.typography.bodyMedium,
             color = TvColors.textDim,
         )

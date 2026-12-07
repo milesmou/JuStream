@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
 	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
 done
-[[ ${#ABIS[@]} -gt 0 ]] || ABIS=(arm64-v8a armeabi-v7a)
+[[ ${#ABIS[@]} -gt 0 ]] || ABIS=(arm64-v8a)
 
 GO="${GO:-$(command -v go || true)}"
 [[ -n "$GO" ]] || GO="$HOME/.local/bin/go"

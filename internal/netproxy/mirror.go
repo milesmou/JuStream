@@ -12,16 +12,18 @@ import (
 // every release is published too. Signatures and SHA-256 sums are checked by
 // the callers, so the file's origin does not matter.
 const (
-	releaseHost = "dl.imclawd.tech"
-	releasePath = "/mydouyin/"
+	releaseHost     = "dl.imclawd.tech"
+	releasePath     = "/mydouyin/"
+	githubProxyHost = "gh-proxy.com"
+	githubProxyPath = "/https://github.com/"
 )
 
 // releaseMirrors maps a file name prefix to the GitHub repository whose
 // latest release carries the same file.
 var releaseMirrors = []struct{ prefix, repo string }{
-	{"update-", "margbug01/MyDouyin"},
-	{"mydouyin-", "margbug01/MyDouyin"},
-	{"SHA256SUMS", "margbug01/MyDouyin"}, // the TV's update check (#304)
+	{"update-", "milesmou/JuStream"},
+	{"mydouyin-", "milesmou/JuStream"},
+	{"SHA256SUMS", "milesmou/JuStream"}, // the TV's update check (#304)
 	{"tvbox-engine", "margbug01/xiugou-tv"},
 }
 
@@ -48,6 +50,10 @@ func (m releaseMirror) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func githubMirror(u *url.URL) *url.URL {
+	if u.Host == githubProxyHost && strings.HasPrefix(u.Path, githubProxyPath) {
+		rawPath := "/" + strings.TrimPrefix(u.Path, githubProxyPath)
+		return &url.URL{Scheme: "https", Host: "github.com", Path: rawPath}
+	}
 	if u.Host != releaseHost || !strings.HasPrefix(u.Path, releasePath) {
 		return nil
 	}

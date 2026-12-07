@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 param(
     [string]$OutDir,
-    [switch]$SkipInstaller,
+    [switch]$WithInstaller,
     [ValidateRange(1, 20)]
     [int]$KeepReleases = 1
 )
@@ -30,7 +30,7 @@ try {
     Push-Location $source
     try {
         $buildArgs = @('tool','mygo','build','-platform','windows/amd64','-o',$OutDir)
-        if ($SkipInstaller) { $buildArgs += '-skip-installer' }
+        if (-not $WithInstaller) { $buildArgs += '-skip-installer' }
         & go @buildArgs
         if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
     } finally { Pop-Location }

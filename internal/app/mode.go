@@ -1076,7 +1076,7 @@ func (a *app) brandMenu(c *ui.Context, x float32) {
 			}
 		}
 		// 退出 (#261): the frameless window has no close button of its own.
-		if action("quit", iconLogout, "退出 MyDouyin", "关闭窗口并退出程序", "") {
+		if action("quit", iconLogout, "退出聚合视频", "关闭窗口并退出程序", "") {
 			a.brandMenuOpen = false
 			a.quit()
 		}

@@ -27,8 +27,8 @@ import (
 // boxes, it goes through the TV's proxy, and a reset connection to R2 is
 // retried on GitHub (netproxy.WithReleaseMirror).
 
-// releaseBase is where the release files are; tests point it elsewhere.
-var releaseBase = "https://dl.imclawd.tech/mydouyin/"
+// releaseBase is where the release files are (via GitHub proxy, with direct GitHub fallback); tests point it elsewhere.
+var releaseBase = "https://gh-proxy.com/https://github.com/milesmou/JuStream/releases/latest/download/"
 
 var updateProxy netproxy.Resolver
 

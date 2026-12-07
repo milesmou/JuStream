@@ -5,9 +5,10 @@ repo=${MYDOUYIN_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 build_root="$repo/build.noindex"
 keep_releases=${KEEP_RELEASES:-1}
 key_file=${MYGO_UPDATER_KEY_FILE:-$HOME/Library/Application Support/mygo/update-keys/MyDouyin/mygo-update.key}
-platforms=${PLATFORMS:-darwin/arm64,darwin/amd64,windows/amd64,linux/amd64}
+platforms=${PLATFORMS:-windows/amd64}
 prune_only=0
 with_android_tv=0
+with_installer=0
 mygo_args=()
 
 die() { printf 'build-release: %s\n' "$*" >&2; exit 1; }
@@ -22,10 +23,11 @@ usage stays bounded. Windows uses system Media Foundation via mygo/ui/video
 with no bundled FFmpeg binaries.
 
 Options:
-  --platform, -platform <list>  Target platforms (default: darwin/arm64,darwin/amd64,windows/amd64,linux/amd64)
+  --platform, -platform <list>  Target platforms (default: windows/amd64)
   --keep <N>                    Number of release-* dirs to keep (default: 1;
                                 0 allowed only with --prune-only)
-  --with-android-tv             Build signed Android TV APKs in parallel into <output>/android-tv
+  --with-android-tv             Build signed Android TV universal APK in parallel into <output>/android-tv
+  --with-installer              Also build platform installer (default: single-file build via -skip-installer)
   --prune-only                  Only prune build.noindex/release-* without building
   -h, --help                    Show this help
 EOF
@@ -39,6 +41,8 @@ while [[ $# -gt 0 ]]; do
       prune_only=1 ;;
     --with-android-tv)
       with_android_tv=1 ;;
+    --with-installer)
+      with_installer=1 ;;
     --keep)
       [[ $# -ge 2 ]] || die "missing value for $1"
       keep_releases=$2; shift ;;
@@ -128,6 +132,10 @@ git -C "$repo" archive "$commit" | tar -xf - -C "$snapshot"
 version=$(plutil -extract version raw -o - "$snapshot/mygo.json" 2>/dev/null || echo "dev")
 output=$(mktemp -d "$build_root/release-${version}-${short_commit}.XXXXXX")
 
+if [[ $with_installer -eq 0 ]]; then
+  mygo_args+=(-skip-installer)
+fi
+
 printf 'Building MyDouyin %s (%s) for %s\nOutput: %s\n' "$version" "$short_commit" "$platforms" "$output"
 # makensis aborts under the C locale when launched from GUI apps.
 export LC_ALL=en_US.UTF-8
@@ -145,8 +153,6 @@ if [[ $with_android_tv -eq 1 ]]; then
   cat "$tv_log"
   [[ $desk_rc -eq 0 && $tv_rc -eq 0 ]] || exit 1
   "$repo/scripts/build-android-tv.sh" --skip-core --release-dir "$output" release
-  # The Android 5.1 package (#144) after it: one Gradle build of the project at a time.
-  "$repo/scripts/build-android-tv.sh" --api22 --release-dir "$output" release
 else
   (
     cd "$snapshot"

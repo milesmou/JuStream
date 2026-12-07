@@ -40,15 +40,9 @@ android {
         val (major, minor, patch) = desktop.destructured
         versionCode = major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
         versionName = "$major.$minor.$patch-tv" + if (api22) "-api22" else ""
-    }
-
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            // The universal APK is what a local debug build installs on any box.
-            isUniversalApk = true
+        // Package arm64-v8a only.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
         }
     }
 

@@ -668,11 +668,11 @@ func TestBrandMenuQuits(t *testing.T) {
 		}
 		tt.Frame()
 		above, _ := tt.Find(onOff(split, "退出分屏", "分屏"))
-		quit, ok := tt.Find("退出 MyDouyin")
+		quit, ok := tt.Find("退出聚合视频")
 		if !ok || quit.Y <= above.Y {
-			t.Fatalf("split %v: 退出 MyDouyin at %+v, under %+v? texts %q", split, quit, above, tt.Texts())
+			t.Fatalf("split %v: 退出聚合视频 at %+v, under %+v? texts %q", split, quit, above, tt.Texts())
 		}
-		if err := tt.Click("退出 MyDouyin"); err != nil {
+		if err := tt.Click("退出聚合视频"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()

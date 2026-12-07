@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Glow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -95,7 +97,7 @@ class PivotSpec(private val fraction: Float) : BringIntoViewSpec {
     }
 }
 
-/** The standard focusable TV surface: 1.06x scale, 2.5dp accent border and a soft accent glow. */
+/** The standard focusable TV surface: 1.06x scale, 3dp high-contrast white focus border and an accent glow. */
 @Composable
 fun TvSurface(
     onClick: () -> Unit,
@@ -108,15 +110,35 @@ fun TvSurface(
     onPointerClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val accent = LocalAccent.current
     if (!LocalIsTv.current) {
+        var focused by remember { mutableStateOf(false) }
+        val pointer = remember { MutableInteractionSource() }
+        val hovered by pointer.collectIsHoveredAsState()
+        val active = focused || hovered
         Box(
-            modifier.clip(shape).background(container)
+            modifier
+                .clip(shape)
+                .background(if (active) focusedContainer else container)
+                .then(
+                    if (active) Modifier.border(
+                        BorderStroke(
+                            if (focused) TvDims.focusBorder else 2.dp,
+                            if (focused) TvColors.focusBorder else accent.copy(alpha = 0.85f),
+                        ),
+                        shape,
+                    ) else Modifier
+                )
+                .onFocusChanged {
+                    focused = it.isFocused
+                    onFocus?.invoke(it.isFocused)
+                }
+                .hoverable(pointer)
                 .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
             content = content,
         )
         return
     }
-    val accent = LocalAccent.current
     val pointer = remember { MutableInteractionSource() }
     val hovered by pointer.collectIsHoveredAsState()
     val focus = remember { FocusRequester() }
@@ -125,6 +147,7 @@ fun TvSurface(
         focus.requestFocus()
         action()
     }
+    val focusGlow = Glow(elevationColor = accent.copy(alpha = 0.65f), elevation = TvDims.focusGlowElevation)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -141,10 +164,14 @@ fun TvSurface(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvDims.FOCUS_SCALE),
         border = ClickableSurfaceDefaults.border(
-            border = if (hovered) Border(BorderStroke(2.dp, accent.copy(alpha = 0.75f)), shape = shape) else Border.None,
-            focusedBorder = Border(BorderStroke(TvDims.focusBorder, accent), shape = shape),
+            border = if (hovered) Border(BorderStroke(2.dp, TvColors.focusBorder.copy(alpha = 0.85f)), shape = shape) else Border.None,
+            focusedBorder = Border(BorderStroke(TvDims.focusBorder, TvColors.focusBorder), shape = shape),
+            pressedBorder = Border(BorderStroke(TvDims.focusBorder, accent), shape = shape),
         ),
-        glow = ClickableSurfaceDefaults.glow(),
+        glow = ClickableSurfaceDefaults.glow(
+            focusedGlow = focusGlow,
+            pressedGlow = focusGlow,
+        ),
         content = content,
     )
 }
@@ -302,7 +329,7 @@ fun PillButton(
         modifier = modifier,
         shape = RoundedCornerShape(50),
         container = if (selected) accent.copy(alpha = 0.28f) else TvColors.surface,
-        focusedContainer = if (selected) accent.copy(alpha = 0.5f) else TvColors.surfaceHigh,
+        focusedContainer = if (selected) accent.copy(alpha = 0.75f) else TvColors.surfaceHigh,
         onFocus = onFocus,
     ) {
         Text(

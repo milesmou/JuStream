@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Build the Android TV APKs (tv/android): split arm64-v8a and armeabi-v7a APKs
-# plus a universal one. Unless --skip-core is given, first build the Go core
-# (libmydouyin_core.so) with scripts/build-android-tv-core.sh, which copies it
-# into tv/android/app/src/main/jniLibs/.
+# Build the Android TV arm64-v8a APK (tv/android). Unless --skip-core is given,
+# first build the Go core (libmydouyin_core.so) with scripts/build-android-tv-core.sh,
+# which copies it into tv/android/app/src/main/jniLibs/.
 #
 # Usage:
 #   ./scripts/build-android-tv.sh [--api22] [--skip-core] [--test] [--release-dir DIR] [debug|release]
@@ -14,9 +13,9 @@
 #   --skip-core    keep whatever .so is already in jniLibs (an APK without one
 #                  starts, then shows "内核缺失" instead of the app)
 #   --test         run the JVM unit tests (testDebugUnitTest) before assembling
-#   --release-dir  copy the signed release APKs into DIR/android-tv as
-#                  mydouyin-tv-<version>-<abi>.apk, where publish-release.sh
-#                  uploads them with the desktop release built into DIR
+#   --release-dir  copy the signed arm64-v8a release APK into DIR/android-tv as
+#                  mydouyin-tv-<version>-arm64-v8a.apk, where publish-release.sh
+#                  uploads it with the desktop release built into DIR
 #
 # Environment: JAVA_HOME (default: Homebrew OpenJDK 21), ANDROID_HOME (default:
 # /opt/homebrew/share/android-commandlinetools). A release build is signed when
@@ -73,7 +72,7 @@ if [[ $SKIP_CORE -eq 0 ]]; then
 fi
 
 missing=()
-for abi in arm64-v8a armeabi-v7a; do
+for abi in arm64-v8a; do
 	[[ -f "$core_libs/$abi/libmydouyin_core.so" ]] || missing+=("$abi")
 done
 if [[ ${#missing[@]} -gt 0 ]]; then
@@ -109,17 +108,15 @@ if [[ -n $RELEASE_DIR ]]; then
 	fi
 	version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/mygo.json")
 	mkdir -p "$RELEASE_DIR/android-tv"
-	for abi in arm64-v8a armeabi-v7a universal; do
-		apk="$out/app-$abi-release.apk"
-		[[ -f $apk ]] || { echo "missing $apk" >&2; exit 1; }
-		name="$asset_prefix-$version-$abi.apk"
-		cp "$apk" "$RELEASE_DIR/android-tv/$name"
-		# TV owners check the APK against SHA256SUMS before sideloading it (#93).
-		if [[ -f $RELEASE_DIR/SHA256SUMS ]]; then
-			grep -v "  $name\$" "$RELEASE_DIR/SHA256SUMS" > "$RELEASE_DIR/SHA256SUMS.tmp" || true
-			echo "$(shasum -a 256 "$apk" | cut -d' ' -f1)  $name" >> "$RELEASE_DIR/SHA256SUMS.tmp"
-			mv "$RELEASE_DIR/SHA256SUMS.tmp" "$RELEASE_DIR/SHA256SUMS"
-		fi
-	done
+	apk="$out/app-release.apk"
+	[[ -f $apk ]] || { echo "missing $apk" >&2; exit 1; }
+	name="$asset_prefix-$version-arm64-v8a.apk"
+	cp "$apk" "$RELEASE_DIR/android-tv/$name"
+	# TV owners check the APK against SHA256SUMS before sideloading it (#93).
+	if [[ -f $RELEASE_DIR/SHA256SUMS ]]; then
+		grep -v "  $name\$" "$RELEASE_DIR/SHA256SUMS" > "$RELEASE_DIR/SHA256SUMS.tmp" || true
+		echo "$(shasum -a 256 "$apk" | cut -d' ' -f1)  $name" >> "$RELEASE_DIR/SHA256SUMS.tmp"
+		mv "$RELEASE_DIR/SHA256SUMS.tmp" "$RELEASE_DIR/SHA256SUMS"
+	fi
 	echo "==> copied into ${RELEASE_DIR#"$ROOT"/}/android-tv"
 fi

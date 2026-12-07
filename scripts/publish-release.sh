@@ -6,7 +6,7 @@ build_root="$repo/build.noindex"
 bucket=${R2_BUCKET:-almago-releases}
 prefix=${R2_PREFIX:-mydouyin}
 public_url=${R2_PUBLIC_URL:-https://dl.imclawd.tech/mydouyin}
-gh_repo=${GH_REPO:-margbug01/MyDouyin}
+gh_repo=${GH_REPO:-milesmou/JuStream}
 
 release_dir=""
 r2_only=0

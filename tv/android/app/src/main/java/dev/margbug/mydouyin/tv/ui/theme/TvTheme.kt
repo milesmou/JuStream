@@ -20,7 +20,8 @@ object TvDims {
     val overscanV = 27.dp
     val railCollapsed = 64.dp
     val railExpanded = 210.dp
-    val focusBorder = 2.5.dp
+    val focusBorder = 3.dp
+    val focusGlowElevation = 14.dp
     const val FOCUS_SCALE = 1.06f
     const val FOCUS_ANIM_MS = 160
     const val MARQUEE_DELAY_MS = 600
@@ -31,7 +32,8 @@ object TvDims {
 object TvColors {
     val ground = Color.Black
     val surface = Color(0xFF111114)
-    val surfaceHigh = Color(0xFF1C1C21)
+    val surfaceHigh = Color(0xFF2D2E38)
+    val focusBorder = Color.White
     val text = Color(0xFFF5F5F7)
     val textDim = Color(0xFFA1A1AA)
     val textFaint = Color(0xFF71717A)
