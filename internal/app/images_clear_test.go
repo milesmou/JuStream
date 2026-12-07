@@ -267,7 +267,7 @@ func TestDouyinOrbitPaginationAfterSwitchToTikTok(t *testing.T) {
 	if !p.fetching {
 		t.Fatal("换一批 did not start pagination")
 	}
-	a.switchMode(modeTikTok)
+	a.applyMode(modeTikTok)
 	close(release)
 	(<-a.posted)()
 

@@ -728,6 +728,16 @@ func streamType(u string) string {
 // names it to play that pick over Settings.PreferredQuality.
 const smartQuality = "智能"
 
+func joinNonEmpty(sep string, parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, sep)
+}
+
 // qualityRank orders the definitions internal/dy and internal/tiktok name a
 // video's qualities in; the names are also Settings.PreferredQuality's values.
 var qualityRank = map[string]int{"4K": 5, "2K": 4, "1080P": 3, "720P": 2, "540P": 1}

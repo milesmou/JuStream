@@ -55,6 +55,8 @@ const (
 // (swapVideoState), so they play in the main pane only, and never both.
 func (a *app) sideDropOf(m appMode) (sideDrop, string) {
 	switch {
+	case !m.available():
+		return dropRefuse, "此平台已不支持"
 	case a.split.on && m == a.split.side:
 		return dropKeep, modeTitle(m) + " 已在副栏"
 	case m == a.mode && !sideable(m):

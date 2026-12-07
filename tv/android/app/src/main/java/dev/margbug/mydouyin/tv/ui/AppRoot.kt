@@ -221,7 +221,7 @@ private fun ContentPane(vm: AppViewModel) {
 
 @Composable
 private fun ModePickerOverlay(vm: AppViewModel) {
-    val cardFocus = remember { Mode.entries.map { FocusRequester() } }
+    val cardFocus = remember { Mode.available.map { FocusRequester() } }
     val inputMode = LocalInputModeManager.current.inputMode
     OverlayFrame(Color(0xE6000000), { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }) {
         Column(
@@ -236,7 +236,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 // Keep all seven focus targets available, even when some cards are outside the viewport.
-                Mode.entries.forEachIndexed { index, m ->
+                Mode.available.forEachIndexed { index, m ->
                     val info = vm.modeInfo(m)
                     val accent = accentOf(m, info)
                     CompositionLocalProvider(LocalAccent provides accent) {
@@ -282,7 +282,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
     LaunchedEffect(inputMode) {
         if (inputMode == InputMode.Keyboard) {
             withFrameNanos { }
-            cardFocus[vm.mode.ordinal].requestFocus()
+            cardFocus[Mode.available.indexOf(vm.mode).coerceAtLeast(0)].requestFocus()
         }
     }
 }
@@ -348,7 +348,7 @@ private fun PhoneRemoteModal(vm: AppViewModel) {
                 QrCode(vm.remoteWebUrl, 200.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("用手机相机扫码（同一 Wi-Fi），无需装 App：", style = MaterialTheme.typography.bodyMedium, color = TvColors.text)
-                    listOf("输入中文搜索词，电视直接出结果", "粘贴 BV 号、YouTube 链接、抖音分享口令直达播放", "粘贴 TVBox 订阅、网盘、直播源、代理地址", "导入各平台登录").forEach {
+                    listOf("输入中文搜索词，电视直接出结果", "粘贴 BV 号、抖音分享口令直达播放", "粘贴 TVBox 订阅、网盘、直播源、代理地址", "导入各平台登录").forEach {
                         Text("· $it", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim)
                     }
                     Text(vm.remoteWebUrl, style = MaterialTheme.typography.labelSmall, color = TvColors.textFaint)

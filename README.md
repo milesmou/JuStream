@@ -4,7 +4,7 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.92%20%40%20b86f8b9-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.92-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
@@ -13,11 +13,14 @@
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
 - **对齐基线版本**：`v0.2.92`（commit [`b86f8b9`](https://github.com/margbug01/MyDouyin/commit/b86f8b9)，2026-12-07）
 
+- **增量同步**：从上游 [v0.2.93](https://github.com/margbug01/MyDouyin/tree/v0.2.93) 同步番茄登录及分类、抖音评论、Windows 播放与字幕、TVBox 回环播放和电视焦点修复。
+
 ## 本仓库改动记录
 
 - **品牌与图标**：中文名改为 **聚合视频（JuStream）**，重设计桌面端、托盘与 Android TV 应用图标及电视横幅（保留各内容模式独立图标）。
 - **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）与 **Android TV `arm64-v8a` 单包**。
 - **更新检测源切换**：Windows 与 Android TV 从本仓库 GitHub Releases（`milesmou/JuStream`）检查并下载更新，依次尝试 `gh-proxy.com`、`ghproxy.net` 和 GitHub 直连。每条线路最多等待响应头 3 秒。
-- **Android TV 焦点体验优化**：强化焦点选中态（`3dp` 白色高亮边框、主题色外发光、更高对比度聚焦底色），并修复触屏设备使用遥控器/方向键时无焦点框的问题。
+- **内容模式**：Windows 与 Android TV 已下线 YouTube 和 TikTok，旧的启动模式设置会回退到支持的平台。
+- **Android TV 焦点体验优化**：强化焦点选中态（`3dp` 白色高亮边框、白色外发光、更高对比度聚焦底色），并修复触屏设备使用遥控器/方向键时无焦点框的问题。
 - **Android 签名证书**：内置平台测试签名证书（`tv/android/platform-test.jks` 与 `tv/android/keystore.properties`）并随仓库跟踪，保证后续在线覆盖升级签名一致。
 - **Android 版本**：包名为 `com.tv.justream`，版本名从 `0.1.0` 开始。Gradle 打包 APK 时从 `versionCode 1` 起逐包分配版本码，计数保存在本地 `tv/android/.apk-version-code`。发布打包应沿用同一个计数文件。

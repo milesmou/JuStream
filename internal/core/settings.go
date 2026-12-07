@@ -54,6 +54,9 @@ func openSettings(path string) *settingsStore {
 	if st.s.TikTokRegion == "" { // saved empty before it had a default
 		st.s.TikTokRegion = defaultSettings.TikTokRegion
 	}
+	if _, ok := parseMode(string(st.s.DefaultMode)); !ok {
+		st.s.DefaultMode = defaultSettings.DefaultMode
+	}
 	return st
 }
 

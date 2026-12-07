@@ -151,7 +151,7 @@ func TestLoudnessYTVideoOptions(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE"})
 	waitYTPost(t, a, tt, func() bool { return a.yt.player != nil && a.yt.player.pl.vp != nil })
 	if got.Loudness != meta {

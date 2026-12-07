@@ -184,7 +184,7 @@ const val NEED_SOURCE = "need_source"
 const val FOCUS_FIRST = "\u0000first"
 
 internal fun startupMode(lastModeId: String?, defaultMode: Mode, modes: List<ModeInfo>): Mode {
-    val available = modes.map { it.id }
+    val available = modes.map { it.id }.filter { it in Mode.available }
     return Mode.fromId(lastModeId.orEmpty())?.takeIf { it in available }
         ?: defaultMode.takeIf { it in available }
         ?: Mode.TVBOX
@@ -218,7 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val modePreferences = app.getSharedPreferences("browsing", Context.MODE_PRIVATE)
     private var channelsJob: Job? = null
 
-    var modes by mutableStateOf(Mode.entries.map { ModeInfo(it) })
+    var modes by mutableStateOf(Mode.available.map { ModeInfo(it) })
         private set
     var mode by mutableStateOf(Mode.TVBOX)
         private set
@@ -500,7 +500,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadModes() {
         val c = client ?: return
-        runCatching { c.modes() }.onSuccess { list -> if (list.isNotEmpty()) modes = list }
+        runCatching { c.modes() }.onSuccess { list ->
+            val available = list.filter { it.id in Mode.available }
+            if (available.isNotEmpty()) modes = available
+        }
     }
 
     fun modeInfo(m: Mode = mode): ModeInfo = modes.firstOrNull { it.id == m } ?: ModeInfo(m)
@@ -512,6 +515,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectMode(m: Mode) {
+        if (m !in Mode.available) return
         if (m != mode) {
             searchJob?.cancel()
             suggestJob?.cancel()
@@ -1191,7 +1195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    var accountMode by mutableStateOf(Mode.YOUTUBE)
+    var accountMode by mutableStateOf(Mode.DOUYIN)
         private set
 
     fun openAccount(m: Mode) {

@@ -44,6 +44,8 @@ enum class Mode(
     val id: String get() = name.lowercase()
 
     companion object {
+        val available = listOf(TVBOX, BILI, HONGGUO, RENREN, DOUYIN)
+
         fun fromId(id: String): Mode? = entries.firstOrNull { it.id == id }
     }
 }

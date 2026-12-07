@@ -20,7 +20,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// MyTikTok is the brand menu's third mode: its state is swapped in on entry
+// MyTikTok's internal state is swapped in on entry
 // and Douyin's put back on leaving, MyHongguo included.
 func TestMyTikTokModeIsolatesState(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // tiktok.New reads TikTok/cookies.json under it
@@ -43,12 +43,13 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("切换到 MyTikTok"); err != nil {
-		t.Fatal(err)
+	if _, ok := tt.Find("切换到 MyTikTok"); ok {
+		t.Fatal("removed mode still appears in the mode menu")
 	}
+	a.applyMode(modeTikTok)
 	tt.Frame()
 	if a.mode != modeTikTok || !a.isTikTok() || a.windowTitle() != "MyTikTok" {
-		t.Fatalf("brand menu did not enter MyTikTok: mode=%v title=%q", a.mode, a.windowTitle())
+		t.Fatalf("internal transition did not enter MyTikTok: mode=%v title=%q", a.mode, a.windowTitle())
 	}
 	if a.cur() != a.ttFeed {
 		t.Fatalf("expected current page to be ttFeed, got %v", a.cur())
@@ -77,8 +78,8 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.Key3)
 	tt.Frame()
-	if a.mode != modeTikTok || a.cur() != a.ttFeed || a.signedIn {
-		t.Fatalf("Cmd+3 did not bring TikTok's state back: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
+	if a.mode != modeDouyin {
+		t.Fatalf("removed shortcut changed mode to %v", a.mode)
 	}
 }
 
@@ -95,8 +96,8 @@ func TestSettingsPersistPlatformProxyAndRegion(t *testing.T) {
 
 	b := &app{}
 	b.loadSettings(file)
-	if b.mode != modeTikTok {
-		t.Fatalf("reloaded mode = %v, want MyTikTok", b.mode)
+	if b.mode != modeDouyin {
+		t.Fatalf("reloaded mode = %v, want MyDouyin", b.mode)
 	}
 	if b.proxyURL != "socks5://127.0.0.1:1080" {
 		t.Fatalf("reloaded proxyURL = %q", b.proxyURL)
@@ -120,7 +121,7 @@ func TestTikTokPhase2CapabilitiesAndUI(t *testing.T) {
 		t.Fatalf("Douyin videoURL = %q", got)
 	}
 
-	a.switchMode(modeTikTok)
+	a.applyMode(modeTikTok)
 	a.pages = []*page{p}
 	if got := a.videoURL(v); got != "https://www.tiktok.com/@/video/741234567890" {
 		t.Fatalf("TikTok videoURL = %q", got)
@@ -171,7 +172,7 @@ func TestTikTokCommentTranslation(t *testing.T) {
 	v := dy.Video{ID: "741", Desc: "你好", Author: "Alice"}
 	p := &page{title: "For You", list: []*slot{{v: v}}, done: true}
 	a := withRoots(&app{pages: []*page{p}, posted: make(chan func(), 8)})
-	a.switchMode(modeTikTok)
+	a.applyMode(modeTikTok)
 	a.pages = []*page{p}
 	asked := 0
 	a.translateText = func(text, target string) (string, error) {
@@ -270,7 +271,7 @@ func TestTikTokPhase3SubtitlesAndLive(t *testing.T) {
 	}
 	p := &page{title: "For You", list: []*slot{s}, done: true}
 	a := withRoots(&app{pages: []*page{p}, posted: make(chan func(), 8)})
-	a.switchMode(modeTikTok)
+	a.applyMode(modeTikTok)
 	a.pages = []*page{p}
 	a.translateText = func(text, target string) (string, error) {
 		return "你我之间的绝对规则。", nil

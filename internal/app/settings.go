@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"douyin/internal/aisub"
-	"douyin/internal/dy"
 	"douyin/internal/fq"
-	"douyin/internal/yt"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -903,7 +901,7 @@ func (a *app) settingsBody(c *ui.Context) {
 		group("字幕与弹幕", func() {
 			subOn := !a.subtitlesOff
 			trOn := !a.subTranslateOff
-			row("显示外语字幕", "TikTok 与 YouTube 自动加载多语言字幕", func() {
+			row("显示外语字幕", "播放时显示可用的外语字幕", func() {
 				if ui.Switch(c.Key("subtitles"), &subOn).Label(tl("显示字幕开关")).Changed() {
 					a.subtitlesOff = !subOn
 				}
@@ -996,7 +994,7 @@ func (a *app) settingsBody(c *ui.Context) {
 		})
 
 		group("窗口行为", func() {
-			row("切走窗口时", "切换到其他程序时的播放行为（小窗仅抖音、TikTok、红果与 B 站支持）", func() {
+			row("切走窗口时", "切换到其他程序时的播放行为（小窗仅抖音、红果与 B 站支持）", func() {
 				labels, cur := make([]string, len(blurActions)), ""
 				for i, b := range blurActions {
 					labels[i] = b.label
@@ -1038,22 +1036,6 @@ func (a *app) settingsBody(c *ui.Context) {
 			sponsorPill := onOff(a.sponsor.ready(), "已开启", "未开启")
 			disclosure("sponsor", "B 站空降助手", "按社区标注跳过广告、片头片尾，兼容 SponsorBlock 协议", sponsorPill, a.sponsor.ready(), &a.settingsSponsorOpen, func() {
 				a.sponsorRows(c, row, seg)
-			})
-			row("YouTube 默认画质", "每条视频从该档起播，无该档时取不超过它的最高画质", func() {
-				labels := make([]string, len(ytQualities))
-				label := ""
-				for i, h := range ytQualities {
-					labels[i] = yt.QualityLabel(h, 0)
-					if h == a.ytQuality {
-						label = labels[i]
-					}
-				}
-				if trSelect(c.Key("ytQuality"), &label, labels).Width(116).Label(tl("YouTube 固定画质")).Changed() {
-					a.ytSetQuality(ytQualities[slices.Index(labels, label)])
-				}
-			})
-			row("YouTube 默认剧场模式", "打开视频自动铺满窗口并收起侧栏", func() {
-				ui.Switch(c.Key("ytTheater"), &a.ytTheater).Label(tl("默认剧场模式开关"))
 			})
 			for _, dir := range a.lv.store.Folders {
 				row(dir, "本地视频目录", func() {
@@ -1201,7 +1183,7 @@ func (a *app) settingsBody(c *ui.Context) {
 
 	case settingsGeneral:
 		group("网络与外部设备", func() {
-			row("海外网络代理", "TikTok 与 YouTube 共用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
+			row("海外网络代理", "留空自动检测系统代理，支持 http:// 与 socks5://", func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.TextInput(c.Key("proxyUrl"), &a.proxyDraft).Width(172).Height(28).
 						Placeholder(tl("自动（系统代理）")).Label(tl("海外网络代理"))
@@ -1239,83 +1221,22 @@ func (a *app) settingsBody(c *ui.Context) {
 // allAccountsRows lists platform accounts in one place under 频道与账号.
 func (a *app) allAccountsRows(c *ui.Context, row func(string, string, func())) {
 	if a.c != nil {
-		if !a.isTikTok() {
-			who := "没登录"
-			if a.signedIn {
-				who = a.me.Name
-			}
-			row("抖音账号", who, func() {
-				if !a.signedIn {
-					if ui.Button(c.Key("login"), tl("扫码登录")).Clicked() {
-						a.settingsOpen = false
-						a.openLogin()
-					}
-				} else if ui.Button(c.Key("logout"), tl("退出登录")).Clicked() {
-					a.settingsOpen = false
-					a.logout()
-				}
-			})
-		} else {
-			who := "没登录"
-			if a.signedIn {
-				who = a.me.Name
-			}
-			row("TikTok 账号", who, func() {
-				if !a.signedIn {
-					if ui.Button(c.Key("login"), tl("登录 TikTok")).Clicked() {
-						a.settingsOpen = false
-						a.openTikTokLogin()
-					}
-				} else if ui.Button(c.Key("logout"), tl("退出登录")).Clicked() {
-					a.settingsOpen = false
-					if a.tt != nil {
-						_ = a.tt.Logout()
-						clearTikTokWebCookies()
-						a.signedIn = false
-						a.me = dy.User{}
-						a.mine = nil
-						a.mineTab = ""
-						a.ttFollows, a.ttFollowMsg = nil, ""
-						a.ttWeb.destroy()
-						a.toast = "已退出 TikTok"
-					}
-				}
-			})
+		who := "没登录"
+		if a.signedIn {
+			who = a.me.Name
 		}
-	}
-	regionChoice := a.ttRegion
-	if regionChoice == "" {
-		regionChoice = "US"
-	}
-	regionChoices := []string{"US", "JP", "GB", "SG", "KR", "TW"}
-	row("TikTok 区域", "设置请求语言与地区提示", func() {
-		if trSelect(c.Key("ttRegion"), &regionChoice, regionChoices).Width(92).Label(tl("TikTok 区域选择")).Changed() {
-			a.applyTikTokRegion(regionChoice)
-			if a.isTikTok() && a.ttFeed != nil {
-				a.refresh(a.ttFeed)
-			}
-		}
-	})
-
-	// YouTube account
-	ytWho := "没登录"
-	ytSignedIn := false
-	if a.yt != nil && a.yt.signedIn {
-		ytSignedIn = true
-		ytWho = ytFirstNonEmpty(a.yt.account.Name, a.yt.account.Handle, "已登录")
-	}
-	row("YouTube 账号", ytWho, func() {
-		if !ytSignedIn {
-			if ui.Button(c.Key("yt-settings-login"), tl("登录 YouTube")).Clicked() {
+		row("抖音账号", who, func() {
+			if !a.signedIn {
+				if ui.Button(c.Key("login"), tl("扫码登录")).Clicked() {
+					a.settingsOpen = false
+					a.openLogin()
+				}
+			} else if ui.Button(c.Key("logout"), tl("退出登录")).Clicked() {
 				a.settingsOpen = false
-				a.ensureYT()
-				a.ytOpenLogin()
+				a.logout()
 			}
-		} else if ui.Button(c.Key("yt-settings-logout"), tl("退出登录")).Clicked() {
-			a.settingsOpen = false
-			a.ytLogout()
-		}
-	})
+		})
+	}
 
 	// Hongguo account
 	a.hgAccountSettingsRow(c, row)

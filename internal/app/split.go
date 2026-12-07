@@ -99,12 +99,12 @@ func (a *app) defaultSplitSide() appMode {
 }
 
 // sideModes are the modes the side pane can play, in the mode menu's order.
-var sideModes = []appMode{modeHongguo, modeBili, modeYouTube, modeRenren, modeTVBox}
+var sideModes = []appMode{modeHongguo, modeBili, modeRenren, modeTVBox}
 
 // sideable reports whether m can play in the side pane.
 func sideable(m appMode) bool {
 	switch m {
-	case modeHongguo, modeBili, modeYouTube, modeRenren, modeTVBox:
+	case modeHongguo, modeBili, modeRenren, modeTVBox:
 		return true
 	}
 	return false

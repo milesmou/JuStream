@@ -480,48 +480,6 @@ func TestLoginPanel(t *testing.T) {
 	}
 }
 
-// Settings dropdown popups must paint an opaque panel background even though
-// the window theme leaves Background transparent for the native video layer.
-func TestSettingsSelectPopupBackgroundOpaque(t *testing.T) {
-	t.Parallel()
-	for _, theme := range []string{"dark", "light"} {
-		t.Run(theme, func(t *testing.T) {
-			a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsOpen: true})
-			a.orbit.theme = theme
-			tt := newTester(a)
-			tt.Frame()
-			if err := tt.Click("频道与账号"); err != nil {
-				t.Fatal(err)
-			}
-			tt.Frame()
-			if err := tt.Click("TikTok 区域选择"); err != nil {
-				t.Fatal(err)
-			}
-			tt.Frame()
-			if !tt.HasText("JP") || !tt.HasText("TW") {
-				t.Fatalf("select popup did not open: %q", tt.Texts())
-			}
-			r, ok := tt.Find("TW")
-			if !ok {
-				t.Fatal("missing TW option")
-			}
-			want := paletteFor(theme == "dark", modeDouyin).popover
-			img := tt.Image()
-			px := img.RGBAAt(int(r.X+r.W+24), int(r.Y+r.H/2))
-			diff := func(a, b uint8) int {
-				if a > b {
-					return int(a - b)
-				}
-				return int(b - a)
-			}
-			if diff(px.R, want.R) > 3 || diff(px.G, want.G) > 3 || diff(px.B, want.B) > 3 || px.A != 255 {
-				t.Fatalf("theme=%s select popup pixel at (%d,%d) = rgba(%d,%d,%d,%d), want opaque popover rgb(%d,%d,%d)",
-					theme, int(r.X+r.W+24), int(r.Y+r.H/2), px.R, px.G, px.B, px.A, want.R, want.G, want.B)
-			}
-		})
-	}
-}
-
 // In 红果, 频道与账号 shows 红果账号.
 func TestHongguoSettingsAccount(t *testing.T) {
 	t.Parallel()

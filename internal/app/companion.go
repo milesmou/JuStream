@@ -12,14 +12,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/companion"
-	"douyin/internal/dy"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 // 客厅伴侣服务: the desktop serves paired MyDouyin TVs on the LAN (package
-// companion): its config and sign-ins, the watch history, its YouTube
-// signer, its Douyin and TikTok pages, and its TVBox engine. Off by default.
+// companion): its config and sign-ins, watch history, Douyin and the TVBox engine.
 type companionSvc struct {
 	on      bool // the setting
 	srv     *companion.Server
@@ -63,7 +60,6 @@ func (a *app) companionHandlers() companion.Handlers {
 	return companion.Handlers{
 		Export:    companionExport,
 		History:   a.hub,
-		YTPrepare: a.companionYT,
 		WebEval:   a.companionWebEval,
 		EngineURL: a.companionEngine,
 	}
@@ -82,12 +78,10 @@ var companionFiles = map[string][]string{
 	companion.PartSessions: {
 		"Douyin/bilibili-session.json",
 		"Douyin/bilibili-device.json",
-		"Douyin/youtube-session.json",
 		"Douyin/renren-session.json",
 		"Douyin/hongguo-session.json",
 		"Douyin/hongguo-device.json",
 		"Douyin/cookies.json",
-		"TikTok/cookies.json",
 	},
 }
 
@@ -109,38 +103,12 @@ func companionExport(_ context.Context, parts []string) (companion.Export, error
 	return out, nil
 }
 
-// companionYT signs a TV's YouTube stream with this machine's signer.
-func (a *app) companionYT(ctx context.Context, req companion.YTPrepareRequest) (companion.YTPrepareResult, error) {
-	var svc yt.Service
-	a.call(func() {
-		if y := a.ensureYT(); y != nil {
-			svc = y.svc
-		}
-	})
-	if svc == nil {
-		return companion.YTPrepareResult{}, errors.New("电脑上的 YouTube 没有就绪")
-	}
-	switch {
-	case req.ServerABRURL != "":
-		u, tok, err := a.ytWeb.PrepareSABR(ctx, svc, &yt.WatchSession{VideoID: req.VideoID, ServerABRURL: req.ServerABRURL, PlayerJSURL: req.PlayerJSURL})
-		return companion.YTPrepareResult{SolvedURL: u, PoToken: tok}, err
-	case req.OrigN != "":
-		n, err := a.ytWeb.SolveN(ctx, svc, req.PlayerJSURL, req.OrigN)
-		return companion.YTPrepareResult{SolvedN: n}, err
-	case req.VideoID != "":
-		tok, err := a.ytWeb.MintPoToken(ctx, svc, req.VideoID)
-		return companion.YTPrepareResult{PoToken: tok}, err
-	}
-	return companion.YTPrepareResult{}, errors.New("缺少要签名的视频")
-}
-
-// companionWebEval runs a TV's script on this machine's Douyin or TikTok
-// page, signed in as here.
+// companionWebEval uses the desktop Douyin session.
 func (a *app) companionWebEval(ctx context.Context, req companion.WebEvalRequest) (companion.WebEvalResult, error) {
-	var w dy.Web = &a.web
-	if req.Platform == "tiktok" {
-		w = &a.ttWeb
+	if req.Platform != "douyin" {
+		return companion.WebEvalResult{}, errors.New("此平台已不支持")
 	}
+	w := &a.web
 	var out companion.WebEvalResult
 	switch req.Op {
 	case companion.OpEval:
@@ -227,7 +195,7 @@ func fmtClock(d time.Duration) string {
 
 // companionRows are the settings' rows of 客厅伴侣服务.
 func (a *app) companionRows(c *ui.Context, row func(label, note string, control func())) {
-	row("客厅伴侣服务", "让同一局域网的聚合视频电视版同步这台电脑的订阅、登录和观看记录，并代算 YouTube、抖音、TikTok 签名", func() {
+	row("客厅伴侣服务", "让同一局域网的聚合视频电视版同步这台电脑的订阅、登录和观看记录，并代算抖音签名", func() {
 		on := a.comp.on
 		if ui.Switch(c.Key("companion"), &on).Label(tl("客厅伴侣服务开关")).Changed() {
 			a.setCompanion(on)

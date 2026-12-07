@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
@@ -94,7 +93,7 @@ fun Rail(vm: AppViewModel, requester: FocusRequester) {
         ) { openPage(Page.HISTORY) }
         RailItem(
             "模式", Icons.Outlined.ViewModule,
-            description = "${vm.modeInfo().label} · 切换模式", dot = LocalAccent.current,
+            description = "${vm.modeInfo().label} · 切换模式",
         ) { vm.intent(UiIntent.OpenModePicker) }
 
         Box(Modifier.padding(vertical = 4.dp, horizontal = 10.dp).fillMaxWidth().height(1.dp).background(Color(0x22FFFFFF)))
@@ -124,7 +123,6 @@ private fun RailItem(
     icon: ImageVector? = null,
     selected: Boolean = false,
     description: String? = null,
-    dot: Color? = null,
     afterPointerClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -141,7 +139,7 @@ private fun RailItem(
             .semantics { if (description != null) contentDescription = description },
         shape = RoundedCornerShape(10.dp),
         container = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
-        focusedContainer = accent.copy(alpha = 0.36f),
+        focusedContainer = if (selected) accent.copy(alpha = 0.4f) else TvColors.focusFill,
     ) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = if (icon == null) 44.dp else 54.dp)
@@ -152,7 +150,6 @@ private fun RailItem(
             if (icon != null) {
                 Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                     Image(icon, null, colorFilter = ColorFilter.tint(if (selected) accent else TvColors.text), modifier = Modifier.size(22.dp))
-                    if (dot != null) Box(Modifier.align(Alignment.TopEnd).size(5.dp).background(dot, CircleShape))
                 }
             }
             Text(

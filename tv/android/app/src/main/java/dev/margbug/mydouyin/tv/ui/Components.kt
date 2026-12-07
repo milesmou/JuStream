@@ -105,7 +105,7 @@ fun TvSurface(
     onLongClick: (() -> Unit)? = null,
     shape: RoundedCornerShape = RoundedCornerShape(10.dp),
     container: Color = TvColors.surface,
-    focusedContainer: Color = TvColors.surfaceHigh,
+    focusedContainer: Color = TvColors.focusFill,
     onFocus: ((Boolean) -> Unit)? = null,
     onPointerClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -147,7 +147,7 @@ fun TvSurface(
         focus.requestFocus()
         action()
     }
-    val focusGlow = Glow(elevationColor = accent.copy(alpha = 0.65f), elevation = TvDims.focusGlowElevation)
+    val focusGlow = Glow(elevationColor = TvColors.focusBorder.copy(alpha = 0.4f), elevation = TvDims.focusGlowElevation)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -165,7 +165,7 @@ fun TvSurface(
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvDims.FOCUS_SCALE),
         border = ClickableSurfaceDefaults.border(
             border = if (hovered) Border(BorderStroke(2.dp, TvColors.focusBorder.copy(alpha = 0.85f)), shape = shape) else Border.None,
-            focusedBorder = Border(BorderStroke(TvDims.focusBorder, TvColors.focusBorder), shape = shape),
+            focusedBorder = Border(BorderStroke(TvDims.focusBorder, TvColors.focusBorder), inset = TvDims.focusBorder, shape = shape),
             pressedBorder = Border(BorderStroke(TvDims.focusBorder, accent), shape = shape),
         ),
         glow = ClickableSurfaceDefaults.glow(
@@ -329,7 +329,7 @@ fun PillButton(
         modifier = modifier,
         shape = RoundedCornerShape(50),
         container = if (selected) accent.copy(alpha = 0.28f) else TvColors.surface,
-        focusedContainer = if (selected) accent.copy(alpha = 0.75f) else TvColors.surfaceHigh,
+        focusedContainer = if (selected) accent.copy(alpha = 0.5f) else TvColors.focusFill,
         onFocus = onFocus,
     ) {
         Text(

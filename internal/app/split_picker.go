@@ -173,15 +173,6 @@ func (a *app) splitFeed(m appMode) (items []hub.Item, loading bool, errText stri
 			items = append(items, hub.Item{Source: hub.Bili, ID: v.BVID, Title: v.Title, Author: v.Owner.Name, Cover: v.Cover, Duration: v.Duration})
 		}
 		return items, l.loading, l.err
-	case modeYouTube:
-		y := a.ensureYT()
-		if y == nil {
-			return nil, false, ""
-		}
-		if !y.home.loaded && !y.home.loading && y.home.err == "" {
-			a.ytLoadHome(true)
-		}
-		return ytHubItems(y.home.items), y.home.loading, y.home.err
 	case modeRenren:
 		r := a.ensureRR()
 		if r == nil {

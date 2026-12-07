@@ -97,6 +97,9 @@ func (c *Core) remoteOpen(r *http.Request) (any, error) {
 		c.env.events.Emit(EvRemoteSearch, map[string]string{"query": q, "mode": "all"})
 		return map[string]any{"ok": true, "searched": true}, nil
 	}
+	if _, ok := parseMode(string(target.Source)); !ok {
+		return nil, errBadRequest("此平台已不支持")
+	}
 	c.env.events.Emit(EvRemoteOpen, target)
 	return map[string]any{"ok": true, "source": target.Source, "id": target.ID}, nil
 }

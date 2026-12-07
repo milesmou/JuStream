@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,6 @@ import (
 	"douyin/internal/hg"
 	"douyin/internal/hub"
 	"douyin/internal/rr"
-	"douyin/internal/yt"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -47,6 +47,14 @@ func (a *app) recordItem(it hub.Item) {
 
 // currentHubSource is the hub source the active mode stands for.
 func (a *app) currentHubSource() hub.Source { return modeHubSource(a.mode) }
+
+func availableHubSources() []hub.Source {
+	return slices.DeleteFunc(hub.Sources(), removedHubSource)
+}
+
+func removedHubSource(src hub.Source) bool {
+	return src == hub.YouTube || src == hub.TikTok
+}
 
 // modeHubSource is the hub source m stands for.
 func modeHubSource(m appMode) hub.Source {
@@ -319,8 +327,8 @@ func (a *app) hubEnsureWatched() {
 			seen[hub.Hongguo] = true
 		}
 	}
-	for _, src := range hub.Sources() {
-		if seen[src] && src != hub.TikTok { // TikTok has no history of its own and shares the app's images
+	for _, src := range availableHubSources() {
+		if seen[src] {
 			a.hubEnsure(src)
 		}
 	}
@@ -336,7 +344,7 @@ func (a *app) openHubSearch(q string) {
 	if a.hub != nil {
 		a.hub.RecordSearch(q, a.currentHubSource())
 	}
-	for _, src := range hub.Sources() {
+	for _, src := range availableHubSources() {
 		a.hubEnsure(src)
 	}
 	a.hubUI.searchGen++
@@ -378,7 +386,7 @@ func (a *app) hubSetSection(sec hub.Section) {
 	}
 	a.hubUI.sections = append(a.hubUI.sections, sec)
 	order := map[hub.Source]int{}
-	for i, src := range hub.Sources() {
+	for i, src := range availableHubSources() {
 		order[src] = i
 	}
 	secs := a.hubUI.sections
@@ -439,7 +447,7 @@ func (a *app) sweepModeImages(hubWasOpen bool) {
 		return
 	}
 	seen := map[*images]bool{a.img: true}
-	for _, src := range hub.Sources() {
+	for _, src := range availableHubSources() {
 		if im := a.hubImages(src); im != nil && !seen[im] {
 			im.sweep()
 			seen[im] = true
@@ -458,25 +466,21 @@ func (a *app) hubCover(src hub.Source, url string, edge int) *ui.Bitmap {
 }
 
 // hubOpenItem closes the panel and resumes it in its own mode, at the position
-// it stopped. A Douyin or TikTok video is read again by id first: the timeline
+// it stopped. A Douyin video is read again by id first: the timeline
 // keeps no play address, and one would have expired.
 func (a *app) hubOpenItem(it hub.Item) {
+	if removedHubSource(it.Source) {
+		return
+	}
 	if it.ID == "" {
 		return
 	}
 	a.hubUI.open = false
 	switch it.Source {
-	case hub.TikTok:
-		a.switchMode(modeTikTok)
-		if tt := a.ensureTikTokClient(); tt != nil {
-			a.openVideoByID(it.ID, tt.Video)
-		}
 	case hub.Hongguo:
 		a.switchMode(modeHongguo)
 	case hub.Bili:
 		a.switchMode(modeBili)
-	case hub.YouTube:
-		a.switchMode(modeYouTube)
 	case hub.Renren:
 		a.switchMode(modeRenren)
 	case hub.TVBox:
@@ -506,8 +510,6 @@ func (a *app) hubResume(it hub.Item) {
 			return
 		}
 		a.biliOpenVideoAt(bili.Video{BVID: it.ID, Title: it.Title, Cover: it.Cover, Duration: it.Duration}, it.Progress)
-	case hub.YouTube:
-		a.ytOpenVideoAt(yt.Video{ID: it.ID, Title: it.Title, Author: it.Author, Cover: it.Cover}, it.Progress)
 	case hub.Renren:
 		epSID := ""
 		if it.Ref > 0 {
@@ -524,21 +526,17 @@ func (a *app) hubResume(it hub.Item) {
 // hubOpenNative runs q's search in src's own mode and page, which knows its
 // tabs, filters and pagination better than the panel's first six.
 func (a *app) hubOpenNative(src hub.Source, q string) {
+	if removedHubSource(src) {
+		return
+	}
 	a.hubUI.open = false
 	switch src {
-	case hub.TikTok:
-		a.switchMode(modeTikTok)
-		a.query = q
-		a.search(q)
 	case hub.Hongguo:
 		a.switchMode(modeHongguo)
 		a.hgSearch(q)
 	case hub.Bili:
 		a.switchMode(modeBili)
 		a.biliSearch(q)
-	case hub.YouTube:
-		a.switchMode(modeYouTube)
-		a.ytSearch(q)
 	case hub.Renren:
 		a.switchMode(modeRenren)
 		a.rrSearch(q)
@@ -689,7 +687,7 @@ func (a *app) hubFilters(c *ui.Context) {
 			}
 		}
 		chip("all", "全部", a.hubUI.filter == "", allN, func() { a.hubUI.filter = "" })
-		for _, src := range hub.Sources() {
+		for _, src := range availableHubSources() {
 			s := src
 			if counts[s] > 0 || a.hubUI.filter == s {
 				chip(string(s), s.Label(), a.hubUI.filter == s, counts[s], func() { a.hubUI.filter = s })

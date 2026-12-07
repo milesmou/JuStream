@@ -2,30 +2,25 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
 	"douyin/internal/hg"
 	"douyin/internal/hub"
-	"douyin/internal/yt"
 )
 
 // hubEnsure sets up src's mode without entering it, so the hub can search it
 // and load its covers, as entering it the first time would.
 func (a *app) hubEnsure(src hub.Source) {
 	switch src {
-	case hub.TikTok:
-		a.ensureTikTokClient()
 	case hub.Hongguo:
 		a.ensureHG()
 	case hub.Bili:
 		a.ensureBili()
-	case hub.YouTube:
-		a.ensureYT()
 	case hub.Renren:
 		a.ensureRR()
 	case hub.TVBox:
@@ -42,17 +37,11 @@ func (a *app) hubProviders() []hub.Provider {
 	if a.c != nil {
 		ps = append(ps, dyHubProvider{a: a})
 	}
-	if a.tt != nil {
-		ps = append(ps, ttHubProvider{a: a})
-	}
 	if a.hg != nil && a.hg.svc != nil {
 		ps = append(ps, hgHubProvider{a: a, h: a.hg})
 	}
 	if a.bili != nil && a.bili.svc != nil {
 		ps = append(ps, biliHubProvider{a: a, b: a.bili})
-	}
-	if a.yt != nil && a.yt.svc != nil {
-		ps = append(ps, ytHubProvider{a: a, y: a.yt})
 	}
 	if a.rr != nil && a.rr.svc != nil {
 		ps = append(ps, rrHubProvider{a: a, r: a.rr})
@@ -72,6 +61,7 @@ func (a *app) hubHistoryNow(ctx context.Context) []hub.Item {
 	var local []hub.Item
 	if a.hub != nil {
 		local = a.hub.Recent(0)
+		local = slices.DeleteFunc(local, func(it hub.Item) bool { return removedHubSource(it.Source) })
 	}
 	server, _ := hub.RecentAll(ctx, a.hubProviders())
 	return a.hub.Visible(hub.Merge(local, server))
@@ -126,25 +116,6 @@ func dyHubItems(vs []dy.Video, src hub.Source) []hub.Item {
 		})
 	}
 	return out
-}
-
-// ttHubProvider serves MyTikTok's search; TikTok has no history API, so its
-// timeline comes from the local log alone.
-type ttHubProvider struct{ a *app }
-
-func (p ttHubProvider) Source() hub.Source { return hub.TikTok }
-
-func (p ttHubProvider) Recent(context.Context) ([]hub.Item, error) { return nil, nil }
-
-func (p ttHubProvider) Search(_ context.Context, q string) ([]hub.Item, error) {
-	if p.a.tt == nil {
-		return nil, nil
-	}
-	vs, err := p.a.tt.Search(q)()
-	if err != nil {
-		return nil, err
-	}
-	return dyHubItems(vs, hub.TikTok), nil
 }
 
 // hgHubProvider serves MyHongguo. Its history is local already, so Recent
@@ -284,54 +255,6 @@ func (p biliHubProvider) Search(ctx context.Context, q string) ([]hub.Item, erro
 		})
 	}
 	return out, nil
-}
-
-// ytHubProvider serves MyYouTube: its search, and its library history when
-// signed in. YouTube's feed carries no watch time, so its items stay undated
-// and keep the feed's order after the timed ones.
-type ytHubProvider struct {
-	a *app
-	y *ytApp
-}
-
-func (p ytHubProvider) Source() hub.Source { return hub.YouTube }
-
-func (p ytHubProvider) Recent(ctx context.Context) ([]hub.Item, error) {
-	if !p.y.signedIn {
-		return nil, nil
-	}
-	page, err := p.y.svc.LibraryFeed(ctx, yt.BrowseHistory, "")
-	if err != nil {
-		return nil, err
-	}
-	return ytHubItems(page.Items), nil
-}
-
-func ytHubItems(vs []yt.Video) []hub.Item {
-	out := make([]hub.Item, 0, len(vs))
-	for _, v := range vs {
-		if v.ID == "" {
-			continue
-		}
-		out = append(out, hub.Item{
-			Source:   hub.YouTube,
-			ID:       v.ID,
-			Title:    v.Title,
-			Author:   v.Author,
-			Cover:    v.Cover,
-			Live:     v.IsLive,
-			Duration: time.Duration(v.DurationSec) * time.Second,
-		})
-	}
-	return out
-}
-
-func (p ytHubProvider) Search(ctx context.Context, q string) ([]hub.Item, error) {
-	page, err := p.y.svc.Search(ctx, q, "")
-	if err != nil {
-		return nil, err
-	}
-	return ytHubItems(page.Items), nil
 }
 
 // rrHubProvider serves MyRenren: its search, and its server watch history when

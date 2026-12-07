@@ -342,7 +342,7 @@ func TestYTHandoffHandsTheStreamItPlays(t *testing.T) {
 			t.Cleanup(a.ytClose)
 			tt := newTester(a)
 			h := recordHandoffs(a)
-			a.switchMode(modeYouTube)
+			a.applyMode(modeYouTube)
 			a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE", Title: "Go 1.27 talk"})
 			waitUntil(t, a, tt, "video playing", func() bool { return a.yt.player.pl.vp != nil && !a.yt.player.loading })
 			opened.at(0).setPos(40 * time.Second)

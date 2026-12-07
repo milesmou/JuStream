@@ -60,12 +60,8 @@ func parseAppMode(s string) appMode {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "hongguo":
 		return modeHongguo
-	case "tiktok":
-		return modeTikTok
 	case "bilibili", "bili":
 		return modeBili
-	case "youtube", "yt":
-		return modeYouTube
 	case "renren", "rrtv", "rrsp":
 		return modeRenren
 	case "tvbox", "tv", "mytv":
@@ -641,6 +637,12 @@ func (a *app) fqClose() {
 // lazily initializing the target mode.
 func (a *app) switchMode(next appMode) {
 	a.brandMenuOpen = false
+	if next.available() {
+		a.applyMode(next)
+	}
+}
+
+func (a *app) applyMode(next appMode) {
 	if next == a.mode {
 		return
 	}
@@ -704,6 +706,12 @@ func (a *app) switchMode(next appMode) {
 
 const modeCount = int(modeFanqie) + 1
 
+func (m appMode) available() bool {
+	return int(m) < modeCount && m != modeYouTube && m != modeTikTok
+}
+
+var availableModes = []appMode{modeDouyin, modeHongguo, modeBili, modeRenren, modeTVBox, modeFanqie}
+
 // modeLayout is the order the modes are listed in and the ones the lists
 // leave out (#197), which the brand menu, the edge dock and 循环切换模式 go
 // by alike. Its zero value lists every mode, in appMode's order.
@@ -714,10 +722,7 @@ type modeLayout struct {
 
 // ordered is every mode in the order the lists have them.
 func (l modeLayout) ordered() []appMode {
-	ms := make([]appMode, modeCount)
-	for i := range ms {
-		ms[i] = appMode(i)
-	}
+	ms := slices.Clone(availableModes)
 	slices.SortStableFunc(ms, func(x, y appMode) int { return cmp.Compare(l.rank[x], l.rank[y]) })
 	return ms
 }
@@ -753,7 +758,7 @@ func (l *modeLayout) hide(m appMode, hidden bool) {
 func (l modeLayout) names() (order, hidden []string) {
 	ms := l.ordered()
 	for i, m := range ms {
-		if m != appMode(i) {
+		if m != availableModes[i] {
 			order = make([]string, len(ms))
 			for i, m := range ms {
 				order[i] = m.String()
@@ -774,9 +779,9 @@ func (l modeLayout) names() (order, hidden []string) {
 // does not know is left out; and with every mode hidden, the first shows.
 func parseModeLayout(order, hidden []string) modeLayout {
 	byName := func(s string) (appMode, bool) {
-		for i := range modeCount {
-			if appMode(i).String() == s {
-				return appMode(i), true
+		for _, m := range availableModes {
+			if m.String() == s {
+				return m, true
 			}
 		}
 		return 0, false
@@ -789,9 +794,9 @@ func parseModeLayout(order, hidden []string) modeLayout {
 			ms = append(ms, m)
 		}
 	}
-	for i := range modeCount {
-		if !listed[i] {
-			ms = append(ms, appMode(i))
+	for _, m := range availableModes {
+		if !listed[m] {
+			ms = append(ms, m)
 		}
 	}
 	var l modeLayout

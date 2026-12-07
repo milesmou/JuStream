@@ -471,7 +471,7 @@ func TestYTDisplayRejectsHDRAndResumesWithSDR(t *testing.T) {
 			})
 			t.Cleanup(a.ytClose)
 			tt := newTester(a)
-			a.switchMode(modeYouTube)
+			a.applyMode(modeYouTube)
 			a.yt.cfg.AllowAV1 = true
 			const resume = 7 * time.Second
 			a.ytOpenVideoAt(yt.Video{ID: "M7lc1UVf-VE", Title: "HDR video"}, resume)
@@ -586,7 +586,7 @@ func TestYTDirectVideoURLOpensSABRPlayerWithSubtitlesAndChapters(t *testing.T) {
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
 
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	tt.Frame()
 
 	// Searching a youtu.be URL opens the watch page directly instead of search results.
@@ -645,7 +645,7 @@ func TestYTDirectVideoURLOpensSABRPlayerWithSubtitlesAndChapters(t *testing.T) {
 	}
 
 	// Escape on YouTube player closes popovers first, then pops back.
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	waitYTPost(t, a, tt, func() bool { return opened.len() == 2 })
 	a.yt.player.qualityOpen = true
 	a.escape()
@@ -704,7 +704,7 @@ func TestYTProxyPropagationAndDeviceOAuthLogin(t *testing.T) {
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
 
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	tt.Frame()
 
 	// Shared overseas proxy propagates to YouTube service.
@@ -939,7 +939,7 @@ func TestYTWatchBelowStageScrollAndStageHeight(t *testing.T) {
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
 
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	tt.Frame()
 	a.ytOpenVideo(yt.Video{ID: "FeBhLqueQKY", Title: "Haute & Freddy - Film Noir"})
 	waitYTPost(t, a, tt, func() bool {
@@ -1034,7 +1034,7 @@ func TestYTProgressBarClickSeeks(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE"})
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.pl.vp != nil })
 
@@ -1069,7 +1069,7 @@ func TestYTHomeCardsTakeAvatarsAfterShowing(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	waitYTPost(t, a, tt, func() bool { return len(a.yt.home.items) == 1 })
 	if v := a.yt.home.items[0]; v.AuthorAvatar != "" {
 		t.Fatalf("avatar before its lookup: %+v", v)
@@ -1108,7 +1108,7 @@ func TestYTSignInRefusalOffersVerify(t *testing.T) {
 			})
 			tt := newTester(a)
 			t.Cleanup(func() { a.ytClose() })
-			a.switchMode(modeYouTube)
+			a.applyMode(modeYouTube)
 			a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE"})
 			waitYTPost(t, a, tt, func() bool { return a.yt.player.errMsg != "" })
 			tt.Frame()
@@ -1151,7 +1151,7 @@ func TestYTSeekShowsSpinnerUntilVideoPlaysOn(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE"})
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.pl.vp != nil })
 	spinner := func() bool { _, ok := tt.Find("正在缓冲"); return ok }
@@ -1225,7 +1225,7 @@ func TestYTWatchStartsStreamBeforeDetailArrives(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	a.ytOpenVideo(yt.Video{ID: "M7lc1UVf-VE"})
 
 	// Stream must open and play while WatchDetail is still blocked.
@@ -1360,7 +1360,7 @@ func TestYTHoverPrefetchDebouncesConsumesOnceAndPreconnects(t *testing.T) {
 	})
 	tt := newTester(a)
 	t.Cleanup(func() { a.ytClose() })
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	waitYTPost(t, a, tt, func() bool { return len(a.yt.home.items) == 1 })
 
 	r, ok := tt.Find("Hover Card")
@@ -1450,7 +1450,7 @@ func ytPlayerHarness(t *testing.T, settingsFile string, formats map[string][]yt.
 	a.loadSettings(settingsFile)
 	a.openHubLog()
 	tt := newTester(a)
-	a.switchMode(modeYouTube)
+	a.applyMode(modeYouTube)
 	a.yt.cfg.AllowAV1, a.yt.cfg.PreferH264 = false, true
 	return a, tt, opened
 }

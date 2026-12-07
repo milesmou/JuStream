@@ -140,7 +140,7 @@ func TestSplitDragModeOpensSplit(t *testing.T) {
 	}
 }
 
-// TikTok, dragged from the edge dock beside a 红果 drama playing in the
+// Douyin, dragged from the edge dock beside a 红果 drama playing in the
 // main pane, takes the main pane and moves the drama beside, where it plays
 // on in the stream it had.
 func TestSplitDragShortVideoSwapsWithLongVideo(t *testing.T) {
@@ -156,15 +156,15 @@ func TestSplitDragShortVideoSwapsWithLongVideo(t *testing.T) {
 	a.edge = modeDock{open: true}
 	tt.Move(30, 400)
 	tt.Frame()
-	dragOver(t, tt, "切换到 MyTikTok", 950, 400)
+	dragOver(t, tt, "切换到 MyDouyin", 950, 400)
 	if a.edge.open {
 		t.Fatal("the dock stayed out while its mode was dragged")
 	}
-	if !tt.HasText("MyTikTok 放主栏，MyHongguo 移入副栏") {
+	if !tt.HasText("MyDouyin 放主栏，MyHongguo 移入副栏") {
 		t.Fatalf("the drop zone does not say what the drop does: %q", tt.Texts())
 	}
 	dropAt(tt, 950, 400)
-	if a.mode != modeTikTok || !a.split.on || a.split.side != modeHongguo {
+	if a.mode != modeDouyin || !a.split.on || a.split.side != modeHongguo {
 		t.Fatalf("after the drop: on %v, side %v, main %v", a.split.on, a.split.side, a.mode)
 	}
 	if n := len(streams()); n != 1 || ep.closed || !ep.Playing() {
@@ -172,23 +172,11 @@ func TestSplitDragShortVideoSwapsWithLongVideo(t *testing.T) {
 	}
 }
 
-// 抖音 and TikTok share one short-video state: TikTok dropped beside 抖音
-// is refused, saying why, and 抖音 plays on as it was.
-func TestSplitDragRefusesTwoShortVideos(t *testing.T) {
-	t.Parallel()
-	a, tt, _ := newModeDragEnv(t)
-	pages, paused := a.pages, a.paused
-	a.brandMenuOpen = true
-	tt.Frame()
-	dragOver(t, tt, "切换到 MyTikTok", 950, 400)
-	if !tt.HasText("抖音与 TikTok 共用短视频引擎，暂不能同时分屏") {
-		t.Fatalf("the drop zone does not say why it refuses: %q", tt.Texts())
-	}
-	dropAt(tt, 950, 400)
-	if a.mode != modeDouyin || a.split.on || a.tt != nil || a.paused != paused || len(a.pages) != len(pages) || a.pages[0] != pages[0] {
-		t.Fatalf("after the refused drop: main %v, split %v, TikTok client %v, paused %v", a.mode, a.split.on, a.tt != nil, a.paused)
-	}
-	if _, ok := tt.Find("分屏放置区"); ok {
-		t.Fatal("the drop zone outlived the drop")
+func TestSplitDragRejectsRemovedModes(t *testing.T) {
+	a, _, _ := newModeDragEnv(t)
+	for _, m := range []appMode{modeTikTok, modeYouTube} {
+		if action, _ := a.sideDropOf(m); action != dropRefuse {
+			t.Fatalf("removed mode %v can be dragged", m)
+		}
 	}
 }

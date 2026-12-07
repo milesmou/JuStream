@@ -12,7 +12,7 @@ class PlaybackNavigationTest {
     fun startupRestoresTheLastAvailablePlatformOrUsesTheDefault() {
         val available = listOf(ModeInfo(Mode.TVBOX), ModeInfo(Mode.BILI), ModeInfo(Mode.YOUTUBE, ready = false))
 
-        assertEquals(Mode.YOUTUBE, startupMode("youtube", Mode.BILI, available))
+        assertEquals(Mode.BILI, startupMode("youtube", Mode.BILI, available))
         assertEquals(Mode.BILI, startupMode(null, Mode.BILI, available))
         assertEquals(Mode.BILI, startupMode("unknown", Mode.BILI, available))
         assertEquals(Mode.BILI, startupMode("tiktok", Mode.BILI, available))

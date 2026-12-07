@@ -72,6 +72,7 @@ import dev.margbug.mydouyin.tv.core.TvUpdate
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
+import dev.margbug.mydouyin.tv.ui.theme.TvDims
 import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ search
@@ -399,7 +400,7 @@ fun SettingsPane(vm: AppViewModel) {
             item { SettingRow("自动连播下一集", onOff(s.autoplayNext)) { set { it.copy(autoplayNext = !it.autoplayNext) } } }
             item { SettingRow("跳过片头片尾", onOff(s.skipIntroOutro)) { set { it.copy(skipIntroOutro = !it.skipIntroOutro) } } }
             item {
-                SettingRow("抖音/TikTok 偏好分辨率", s.preferredQuality.ifEmpty { "自动" }) {
+                SettingRow("抖音偏好分辨率", s.preferredQuality.ifEmpty { "自动" }) {
                     set { it.copy(preferredQuality = cycle(PREFERRED_QUALITIES, it.preferredQuality)) }
                 }
             }
@@ -417,10 +418,9 @@ fun SettingsPane(vm: AppViewModel) {
             item { SettingRow("字号", pct(s.subtitleFontScale)) { set { it.copy(subtitleFontScale = cycle(listOf(0.8f, 1f, 1.2f, 1.5f), it.subtitleFontScale)) } } }
             item { SettingsHeader("网络与地区") }
             item { SettingRow("代理", s.proxyUrl.ifEmpty { "跟随系统" } + " · 用手机修改") { vm.openPhoneRemote() } }
-            item { SettingRow("TikTok 地区", s.tiktokRegion) { set { it.copy(tiktokRegion = cycle(listOf("US", "JP", "GB", "SG", "TW", "KR", "DE"), it.tiktokRegion)) } } }
-            item { SettingRow("默认启动平台", vm.modeInfo(s.defaultMode).label) { set { it.copy(defaultMode = cycle(Mode.entries, it.defaultMode)) } } }
+            item { SettingRow("默认启动平台", vm.modeInfo(s.defaultMode).label) { set { it.copy(defaultMode = cycle(Mode.available, it.defaultMode)) } } }
             item { SettingsHeader("账号") }
-            items(Mode.entries.filter { it != Mode.TVBOX }, key = { "acct-${it.id}" }) { m -> // MyTV has no account
+            items(Mode.available.filter { it != Mode.TVBOX }, key = { "acct-${it.id}" }) { m -> // MyTV has no account
                 val st = vm.auth.modes[m.id]
                 val info = vm.modeInfo(m)
                 val signedIn = st?.signedIn ?: info.signedIn
@@ -500,11 +500,10 @@ private fun ReleaseNotes(notes: String) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
-    val accent = LocalAccent.current
     Box(
         Modifier.fillMaxWidth().heightIn(max = 240.dp)
             .background(TvColors.ground, RoundedCornerShape(10.dp))
-            .border(2.dp, if (focused) accent else Color.Transparent, RoundedCornerShape(10.dp))
+            .border(TvDims.focusBorder, if (focused) TvColors.focusBorder else Color.Transparent, RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -549,7 +548,7 @@ fun CompanionPane(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().padding(top = 8.dp, end = if (LocalIsTv.current) 80.dp else 0.dp).focusRestorer(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("桌面 / NAS 伴侣", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
         Text(
-            "电脑上的聚合视频打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，并把 YouTube 签名、抖音/TikTok 签名和 MyTV 引擎交给电脑来跑。电脑关机时电视照常单机使用。",
+            "电脑上的聚合视频打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，也可以使用电脑的抖音签名和 MyTV 引擎。电脑关机时电视照常单机使用。",
             style = MaterialTheme.typography.bodyMedium,
             color = TvColors.textDim,
         )
