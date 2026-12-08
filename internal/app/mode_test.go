@@ -143,7 +143,7 @@ func TestModeSwitchLazyHGAndDouyinRelease(t *testing.T) {
 	if !a.brandMenuOpen || !tt.HasText("免费短剧 · 漫剧 · 榜单") {
 		t.Fatalf("brand popover did not open: open=%v texts=%q", a.brandMenuOpen, tt.Texts())
 	}
-	if err := tt.Click("切换到 Hongguo"); err != nil {
+	if err := tt.Click("切换到 红果"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -276,7 +276,7 @@ func TestHongguoShellViewAndAccentIsolation(t *testing.T) {
 	tt := newTester(a)
 	tt.Frame()
 
-	for _, want := range []string{"Hongguo", "搜剧", "双星", "真人剧", "漫剧", "追剧"} {
+	for _, want := range []string{"红果", "搜剧", "双星", "真人剧", "漫剧", "追剧"} {
 		if !tt.HasText(want) {
 			t.Fatalf("Hongguo view missing %q: %q", want, tt.Texts())
 		}
@@ -420,24 +420,24 @@ func TestBrandSwitcherPositionUnifiedAcrossModesAndPages(t *testing.T) {
 		return box.X, box.Y
 	}
 
-	dyOrbitX, dyOrbitY := measure("Douyin 引力场")
+	dyOrbitX, dyOrbitY := measure("抖音 引力场")
 
 	a.root(picks)
-	dyPicksX, dyPicksY := measure("Douyin 精选")
+	dyPicksX, dyPicksY := measure("抖音 精选")
 
 	a.switchMode(modeHongguo)
-	hgOrbitX, hgOrbitY := measure("Hongguo 引力场")
+	hgOrbitX, hgOrbitY := measure("红果 引力场")
 
 	a.hgSelectRoot(hgRootDiscover)
-	hgDiscX, hgDiscY := measure("Hongguo 发现")
+	hgDiscX, hgDiscY := measure("红果 发现")
 
 	for _, tc := range []struct {
 		name string
 		x, y float32
 	}{
-		{"Douyin 精选", dyPicksX, dyPicksY},
-		{"Hongguo 引力场", hgOrbitX, hgOrbitY},
-		{"Hongguo 发现", hgDiscX, hgDiscY},
+		{"抖音 精选", dyPicksX, dyPicksY},
+		{"红果 引力场", hgOrbitX, hgOrbitY},
+		{"红果 发现", hgDiscX, hgDiscY},
 	} {
 		if tc.x != dyOrbitX || tc.y != dyOrbitY {
 			t.Fatalf("brand switcher jumped on %s: got (%v, %v), want (%v, %v)", tc.name, tc.x, tc.y, dyOrbitX, dyOrbitY)
@@ -581,12 +581,12 @@ func TestModeLayoutSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	to := settingsApp(t, `{"edgeDockOff":true}`)
+	to := settingsApp(t, `{}`)
 	if _, err := to.restoreSettings(data); err != nil {
 		t.Fatal(err)
 	}
-	if to.modes != a.modes || to.dockOff {
-		t.Fatalf("restored order %v shown %v dock off %v", to.modes.ordered(), to.modes.shown(), to.dockOff)
+	if to.modes != a.modes {
+		t.Fatalf("restored order %v shown %v", to.modes.ordered(), to.modes.shown())
 	}
 
 	a.modes.move(modeBili, 1)
@@ -610,9 +610,9 @@ func TestModeListsFollowLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	hgItem, okHG := tt.Find("切换到 Hongguo")
-	dyItem, okDY := tt.Find("切换到 Douyin")
-	if _, bili := tt.Find("切换到 Bili"); !okHG || !okDY || bili || dyItem.Y >= hgItem.Y {
+	hgItem, okHG := tt.Find("切换到 红果")
+	dyItem, okDY := tt.Find("切换到 抖音")
+	if _, bili := tt.Find("切换到 B站"); !okHG || !okDY || bili || dyItem.Y >= hgItem.Y {
 		t.Fatalf("menu: 红果 %v at %v, 抖音 %v at %v, B站 listed %v", okHG, hgItem.Y, okDY, dyItem.Y, bili)
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -640,7 +640,7 @@ func TestModeSettingsPage(t *testing.T) {
 	}
 	a.openSettings(settingsChannels)
 	tt.Frame()
-	for _, label := range []string{"Hongguo 上移", "显示 Hongguo", "显示 Douyin"} {
+	for _, label := range []string{"红果 上移", "显示 红果", "显示 抖音"} {
 		tvClickScrolled(t, a, tt, label)
 		tt.Frame()
 	}

@@ -86,7 +86,7 @@ func TestSplitPickerFillsTheIdleSide(t *testing.T) {
 func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
 	t.Parallel()
 	a, tt, _, _, _ := newSplitPickerEnv(t)
-	if tt.HasText("副栏看 Bili") {
+	if tt.HasText("副栏看 B站") {
 		t.Fatalf("the side's modes show before their menu opens: %q", tt.Texts())
 	}
 	click(t, tt, "副栏模式")
@@ -95,9 +95,9 @@ func TestSplitSideModeMenuPutsAModeBeside(t *testing.T) {
 		tt.Frame()
 		a.split.menu = sideMenuMode
 	})
-	click(t, tt, "副栏看 Bili")
+	click(t, tt, "副栏看 B站")
 	if a.split.side != modeBili || a.mode != modeDouyin || a.split.menu != sideMenuNone || tt.HasText("副栏看 YouTube") {
-		t.Fatalf("副栏看 Bili: side %v, main %v, menu %v, texts %q", a.split.side, a.mode, a.split.menu, tt.Texts())
+		t.Fatalf("副栏看 B站: side %v, main %v, menu %v, texts %q", a.split.side, a.mode, a.split.menu, tt.Texts())
 	}
 }
 

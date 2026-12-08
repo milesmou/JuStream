@@ -2,7 +2,7 @@ package app
 
 import "github.com/egoist/mygo/ui"
 
-// modeDrag is a mode dragged out of the brand menu or the edge dock to go
+// modeDrag is a mode dragged out of the brand menu to go
 // beside the main pane: dropped on the side pane while 分屏 shows it, or on
 // the window's right side while it does not.
 type modeDrag struct{ mode appMode }

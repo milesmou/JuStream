@@ -84,23 +84,10 @@ func (a *app) brandLogo() *ui.Bitmap { return modeLogo(a.mode) }
 
 // modeTitle is m's name, as the window's title and the brand say it.
 func modeTitle(m appMode) string {
-	switch m {
-	case modeHongguo:
-		return "Hongguo"
-	case modeTikTok:
-		return "TikTok"
-	case modeBili:
-		return "Bili"
-	case modeYouTube:
-		return "YouTube"
-	case modeRenren:
-		return "Renren"
-	case modeTVBox:
-		return "TV"
-	case modeFanqie:
-		return "Fanqie"
+	if int(m) < len(modeAbout) {
+		return modeAbout[m].name
 	}
-	return "Douyin"
+	return modeAbout[modeDouyin].name
 }
 
 func modeLogo(m appMode) *ui.Bitmap {
@@ -688,7 +675,7 @@ func (a *app) applyMode(next appMode) {
 		a.ytWeb.touch() // shorten idle timeout after leaving YouTube
 	}
 	if a.win != nil {
-		a.win.SetTitle(a.windowTitle())
+		a.win.SetTitle(tl(a.windowTitle()))
 	}
 	a.enterMode(next)
 	if a.isShortVideo() && len(a.pages) > 0 {
@@ -713,7 +700,7 @@ func (m appMode) available() bool {
 var availableModes = []appMode{modeHongguo, modeBili, modeRenren, modeTVBox, modeDouyin, modeFanqie}
 
 // modeLayout is the order the modes are listed in and the ones the lists
-// leave out (#197), which the brand menu, the edge dock and 循环切换模式 go
+// leave out (#197), which the brand menu and 循环切换模式 go
 // by alike. Its zero value follows availableModes.
 type modeLayout struct {
 	rank   [modeCount]int8 // where each mode is listed; ties keep the default order
@@ -961,9 +948,8 @@ func (a *app) brandSwitcher(c *ui.Context) {
 	}
 }
 
-// modeAbout is what the brand menu says under each mode's name, and the
-// short name the edge dock gives it.
-var modeAbout = [modeCount]struct{ short, sub string }{
+// modeAbout supplies the mode names and their descriptions in the brand menu.
+var modeAbout = [modeCount]struct{ name, sub string }{
 	modeDouyin:  {"抖音", "刷抖音 · 直播 · 精选"},
 	modeHongguo: {"红果", "免费短剧 · 漫剧 · 榜单"},
 	modeTikTok:  {"TikTok", "For You · 字幕翻译 · 直播"},
@@ -1088,110 +1074,7 @@ func (a *app) brandMenu(c *ui.Context, x float32) {
 	})
 }
 
-// modeDock is the mode switcher that comes out of the window's left edge
-// while a player shows (#197), so that another mode is a click away however
-// deep the page: the pointer resting dockDwell at the edge brings it out, and
-// it goes once the pointer has been dockLinger away from it.
-type modeDock struct {
-	edgeAt time.Time // when the pointer came to the edge; zero away from it
-	awayAt time.Time // when the pointer left the dock out; zero near it
-	open   bool
-}
-
-const (
-	dockEdge   = 6  // how near the left edge the pointer brings the dock out
-	dockReach  = 96 // how near it the pointer keeps the dock out: its width and a margin
-	dockDwell  = 150 * time.Millisecond
-	dockLinger = 400 * time.Millisecond
-)
-
-var dockMotion = ui.ElementTransition{
-	Duration: 160 * time.Millisecond,
-	Ease:     smoothstep,
-	Enter:    &ui.Motion{X: -12},
-	Exit:     &ui.Motion{X: -12},
-}
-
-// edgeDock brings the dock out, or puts it away, by where the pointer is
-// in the window (px, over), and draws it while it is out. offered is false
-// where it has no place: no player showing, or a dialog or menu over it.
-func (a *app) edgeDock(c *ui.Context, px float32, over, offered bool) {
-	d := &a.edge
-	if !offered || a.dockOff {
-		*d = modeDock{}
-		return
-	}
-	now := c.Now()
-	wait := func(since *time.Time, d time.Duration) bool {
-		if since.IsZero() {
-			*since = now
-		}
-		left := d - now.Sub(*since)
-		if left > 0 {
-			c.After(left)
-		}
-		return left > 0
-	}
-	switch {
-	case !d.open && over && px <= dockEdge:
-		if !wait(&d.edgeAt, dockDwell) {
-			*d = modeDock{open: true}
-		}
-	case !d.open:
-		d.edgeAt = time.Time{}
-	case over && px <= dockReach:
-		d.awayAt = time.Time{}
-	case !wait(&d.awayAt, dockLinger):
-		*d = modeDock{}
-	}
-	_, h := c.Size()
-	ui.Column(c.Key("mode-dock-rail")).Absolute().Top(0).Bottom(0).Left(8).Justify(ui.Center).ZIndex(65).
-		HitTest(func(float32, float32, ui.Rect) bool { return false }).Children(func() {
-		if !d.open {
-			return
-		}
-		ui.Scroll(c.Key("mode-dock")).MaxHeight(h-16).Padding(6).Gap(4).Radius(14).
-			Background(pal.popover).Border(1, pal.popoverBd).Shadow(0, 10, 28, -8, pal.cardShadow).
-			Transition(dockMotion).Label(tl("切换模式")).Children(func() {
-			for _, m := range a.modes.shown() {
-				a.dockItem(c, m)
-			}
-		})
-	})
-}
-
-// dockItem is m in the edge dock: its logo and short name, a click from
-// switching to it as the brand menu does.
-func (a *app) dockItem(c *ui.Context, m appMode) {
-	active := m == a.mode
-	name, about := modeAbout[m].short, modeAbout[m].sub
-	if a.split.on && m == a.split.side {
-		name, about = name+"·副", "在副栏播放 · 点这里换到主栏"
-	}
-	b := ui.ButtonBase(c.Key("dock:" + m.String())).Column().Width(60).PaddingY(7).Gap(4).Radius(10).
-		AlignItems(ui.Center).Label(tl("切换到 " + modeTitle(m))).Tooltip(tl(modeTitle(m) + " · " + about + "（" + modeKeyName(m) + "）")).
-		Drag(modeDrag{mode: m})
-	switch {
-	case b.Hovered():
-		b.Background(pal.hover)
-	case active:
-		b.Background(pal.press)
-	}
-	b.Children(func() {
-		ui.Image(c, modeLogo(m)).Size(26, 26)
-		ui.Text(c, tl(name)).FontSize(11).FontWeight(onOff(active, 600, 400)).TextColor(onOff(active, pal.strong, pal.text)).SingleLine()
-	})
-	if b.Clicked() {
-		a.edge = modeDock{}
-		a.switchMode(m)
-	}
-	if b.Dragging() {
-		a.edge = modeDock{}
-	}
-}
-
-// modeSettings is 设置 → 频道与账号's mode ordering, visibility, launch page
-// and edge dock controls (#197).
+// modeSettings is 设置 → 频道与账号's mode ordering, visibility and launch page controls.
 func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(string, string, func()), seg func(string, string, string, []string, func(string))) {
 	group("频道顺序与显示", func() {
 		ms := a.modes.ordered()
@@ -1228,7 +1111,7 @@ func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(s
 				})
 			})
 		}
-		row("恢复默认", "顺序和显示同时用于左上角的模式菜单、左边缘浮窗和「循环切换模式」快捷键，至少留一个", func() {
+		row("恢复默认", "顺序和显示用于左上角的模式菜单和「循环切换模式」快捷键，至少保留一个频道", func() {
 			order, hidden := a.modes.names()
 			if ui.Button(c.Key("modes-reset"), tl("恢复默认")).Disabled(order == nil && hidden == nil).Clicked() {
 				a.modes = modeLayout{}
@@ -1247,12 +1130,6 @@ func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(s
 			seg("startPage", "抖音启动页选择", cur, labels, func(v string) {
 				a.launchPage = launchPages[slices.Index(labels, v)].value
 			})
-		})
-		row("左边缘呼出频道浮窗", "播放时把鼠标停在窗口最左边，弹出频道列表", func() {
-			on := !a.dockOff
-			if ui.Switch(c.Key("edgeDock"), &on).Label(tl("左边缘模式浮窗开关")).Changed() {
-				a.dockOff = !on
-			}
 		})
 	})
 }

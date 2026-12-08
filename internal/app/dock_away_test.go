@@ -57,9 +57,6 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	if r := dockButton(); r.W == 0 || r.X < minX {
 		t.Fatalf("pointer at the left edge: the dock at %+v", r)
 	}
-	if a.edge.open {
-		t.Fatal("pointer at the left edge: the mode dock came out over the page's dock")
-	}
 	tt.Move(600, 400)
 	settle()
 	if r := dockButton(); r.W > 0 {

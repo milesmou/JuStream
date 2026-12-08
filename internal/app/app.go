@@ -565,8 +565,6 @@ type app struct {
 	mode          appMode
 	brandMenuOpen bool
 	modes         modeLayout    // their order and the ones hidden from the lists (#197)
-	edge          modeDock      // the mode switcher out of the window's left edge
-	dockOff       bool          // 边缘浮窗 off: the left edge brings no dock out
 	dragTrack     modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
 	hg            *hgApp
 	bili          *biliApp
@@ -2383,10 +2381,6 @@ func (a *app) escape() {
 	}
 	if a.brandMenuOpen {
 		a.brandMenuOpen = false
-		return
-	}
-	if a.edge.open {
-		a.edge = modeDock{}
 		return
 	}
 	if a.split.on && a.split.menu != sideMenuNone { // the side bar's menu, before the side's full screen

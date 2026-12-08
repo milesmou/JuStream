@@ -51,7 +51,6 @@ type settings struct {
 	StartPage      string        `json:"startPage,omitempty"`   // 抖音's launch page: "" for 引力场, "picks" or "feed" (#257)
 	ModeOrder      []string      `json:"modeOrder,omitempty"`   // the modes' order in the lists, by appMode.String; nil for appMode's (#197)
 	HiddenModes    []string      `json:"hiddenModes,omitempty"` // the modes the lists leave out
-	EdgeDockOff    bool          `json:"edgeDockOff,omitempty"` // the window's left edge brings no mode dock out
 	HGDirect       *bool         `json:"hgDirect,omitempty"`
 	HGSignerURL    string        `json:"hgSignerURL,omitempty"`
 	HGSignerToken  string        `json:"hgSignerToken,omitempty"`
@@ -182,7 +181,6 @@ func (s settings) equal(other settings) bool {
 		s.StartPage == other.StartPage &&
 		slices.Equal(s.ModeOrder, other.ModeOrder) &&
 		slices.Equal(s.HiddenModes, other.HiddenModes) &&
-		s.EdgeDockOff == other.EdgeDockOff &&
 		d1 == d2 &&
 		s.HGSignerURL == other.HGSignerURL &&
 		s.HGSignerToken == other.HGSignerToken &&
@@ -279,7 +277,7 @@ func (a *app) loadSettings(file string) {
 	if slices.ContainsFunc(launchPages, func(l struct{ value, label string }) bool { return l.value == s.StartPage }) {
 		a.launchPage = s.StartPage
 	}
-	a.modes, a.dockOff = parseModeLayout(s.ModeOrder, s.HiddenModes), s.EdgeDockOff
+	a.modes = parseModeLayout(s.ModeOrder, s.HiddenModes)
 	a.hgDirect = hgDirect
 	a.hgSignerURL = strings.TrimSpace(s.HGSignerURL)
 	a.hgSignerToken = strings.TrimSpace(s.HGSignerToken)
@@ -435,7 +433,6 @@ func (a *app) current() settings {
 		StartPage:      a.launchPage,
 		ModeOrder:      modeOrder,
 		HiddenModes:    hiddenModes,
-		EdgeDockOff:    a.dockOff,
 		HGDirect:       &hgDirect,
 		HGSignerURL:    strings.TrimSpace(a.hgSignerURL),
 		HGSignerToken:  strings.TrimSpace(a.hgSignerToken),
