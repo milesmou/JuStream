@@ -57,11 +57,16 @@
       <stop offset="100%" stop-color="#FBBF24" />
     </linearGradient>
 
-    <!-- Play prism gradient -->
-    <linearGradient id="playPrism" x1="0.1" y1="0.1" x2="0.95" y2="0.9">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="68%" stop-color="#F1F5F9" />
-      <stop offset="100%" stop-color="#CBD5E1" />
+    <linearGradient id="playFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#31536D" />
+      <stop offset="55%" stop-color="#242B49" />
+      <stop offset="100%" stop-color="#2D2340" />
+    </linearGradient>
+
+    <linearGradient id="playEdge" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#9AF4FF" />
+      <stop offset="50%" stop-color="#BCB9FF" />
+      <stop offset="100%" stop-color="#FF9BBD" />
     </linearGradient>
 
     <!-- Outer squircle rim -->
@@ -75,9 +80,6 @@
       <feGaussianBlur stdDeviation="22" />
     </filter>
 
-    <filter id="playDrop" x="-25%" y="-25%" width="150%" height="150%">
-      <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#020617" flood-opacity="0.55" />
-    </filter>
   </defs>
 
   <!-- Apple macOS icon grid scaling (identical to standard 824x824 visual tile in 1024x1024 canvas) -->
@@ -107,33 +109,19 @@
         <path d="M 176 512 C 324 512, 428 512, 574 512" stroke="url(#streamMid)" stroke-width="56" />
       </g>
 
-      <!-- Unified crystalline Play prism centered at y=512 -->
-      <g filter="url(#playDrop)">
-        <path
-          d="M 520 374
-             C 520 344, 553 325, 579 340
-             L 816 478
-             C 842 493, 842 531, 816 546
-             L 579 684
-             C 553 699, 520 680, 520 650
-             Z"
-          fill="url(#playPrism)"
-        />
-        <!-- Symmetrical inner prism facet highlight -->
-        <path
-          d="M 544 394
-             C 544 378, 561 368, 575 376
-             L 782 496
-             C 796 504, 796 520, 782 528
-             L 575 648
-             C 561 656, 544 646, 544 630
-             Z"
-          fill="none"
-          stroke="#FFFFFF"
-          stroke-opacity="0.60"
-          stroke-width="3"
-        />
-      </g>
+      <!-- The ribbon colors carry through the play outline. -->
+      <path
+        d="M 520 374
+           C 520 344, 553 325, 579 340
+           L 816 478
+           C 842 493, 842 531, 816 546
+           L 579 684
+           C 553 699, 520 680, 520 650
+           Z"
+        fill="url(#playFill)"
+        stroke="url(#playEdge)"
+        stroke-width="26"
+      />
     </g>
 
     <!-- Crisp glass squircle border -->
