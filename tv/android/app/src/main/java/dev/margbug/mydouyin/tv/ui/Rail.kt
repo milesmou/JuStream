@@ -17,9 +17,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.DynamicFeed
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Leaderboard
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.remote.UiIntent
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
@@ -101,6 +118,7 @@ fun Rail(vm: AppViewModel, requester: FocusRequester) {
             items(vm.channels.valueOrNull.orEmpty(), key = { it.id }) { tab ->
                 RailItem(
                     label = tab.title,
+                    icon = if (isTv) channelIcon(vm.mode, tab.id) else null,
                     selected = vm.page == Page.FEED && vm.channelId == tab.id,
                     afterPointerClick = ::leaveRailAfterPointerClick,
                 ) {
@@ -115,6 +133,28 @@ fun Rail(vm: AppViewModel, requester: FocusRequester) {
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.SETTINGS) }
     }
+}
+
+// Menus use stable channel IDs. Provider-defined categories keep the text-only layout.
+private fun channelIcon(mode: Mode, channelId: String): ImageVector? = when (channelId) {
+    "recommend" -> Icons.Outlined.StarBorder
+    "live_action" -> Icons.Outlined.Movie
+    "comic" -> Icons.AutoMirrored.Outlined.MenuBook
+    "rank" -> Icons.Outlined.Leaderboard
+    "track" -> Icons.Outlined.BookmarkBorder
+    "home" -> if (mode == Mode.RENREN) Icons.Outlined.StarBorder else Icons.Outlined.Home
+    "dynamic" -> Icons.Outlined.DynamicFeed
+    "hot" -> Icons.Outlined.LocalFireDepartment
+    "pgc" -> Icons.Outlined.Animation
+    "live" -> Icons.Outlined.LiveTv
+    "mine" -> if (mode == Mode.RENREN) Icons.Outlined.BookmarkBorder else Icons.Outlined.Person
+    "filter", "library" -> Icons.Outlined.VideoLibrary
+    "discover" -> Icons.Outlined.Explore
+    "disk" -> Icons.Outlined.CloudQueue
+    "sources" -> Icons.Outlined.Link
+    "follow" -> Icons.Outlined.PersonAdd
+    "history" -> Icons.Outlined.History
+    else -> null
 }
 
 @Composable
