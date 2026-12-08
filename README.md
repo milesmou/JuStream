@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.92-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.95-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.2.92`（commit [`b86f8b9`](https://github.com/margbug01/MyDouyin/commit/b86f8b9)，2026-12-07）
+- **对齐基线版本**：`v0.2.95`（commit [`5614460`](https://github.com/margbug01/MyDouyin/commit/5614460)，2026-12-08，选择性合入）
 
-- **增量同步**：从上游 [v0.2.93](https://github.com/margbug01/MyDouyin/tree/v0.2.93) 同步番茄登录及分类、抖音评论、Windows 播放与字幕、TVBox 回环播放和电视焦点修复。
+- **最近同步**：从上游 [v0.2.95](https://github.com/margbug01/MyDouyin/tree/v0.2.95) 合入 Windows 播放器与 D3D11 资源修复、番茄小说分屏、抖音章节预览、B 站播放及红果追剧和预约改动。
 
 ## 本仓库改动记录
 
