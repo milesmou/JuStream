@@ -195,7 +195,7 @@ internal fun startupMode(lastModeId: String?, defaultMode: Mode, modes: List<Mod
     val available = modes.map { it.id }.filter { it in Mode.available }
     return Mode.fromId(lastModeId.orEmpty())?.takeIf { it in available }
         ?: defaultMode.takeIf { it in available }
-        ?: Mode.TVBOX
+        ?: Mode.HONGGUO
 }
 
 /** Builds a D-pad channel switcher list, grouping Mode.LIVE rooms by their subscription group when >1 group exists. */
@@ -249,7 +249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var modes by mutableStateOf(Mode.available.map { ModeInfo(it) })
         private set
-    var mode by mutableStateOf(Mode.TVBOX)
+    var mode by mutableStateOf(Mode.HONGGUO)
         private set
     var channels by mutableStateOf<Load<List<ChannelTab>>>(Load.Loading)
         private set

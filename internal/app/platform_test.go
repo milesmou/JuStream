@@ -96,8 +96,8 @@ func TestSettingsPersistPlatformProxyAndRegion(t *testing.T) {
 
 	b := &app{}
 	b.loadSettings(file)
-	if b.mode != modeDouyin {
-		t.Fatalf("reloaded mode = %v, want MyDouyin", b.mode)
+	if b.mode != modeHongguo {
+		t.Fatalf("reloaded mode = %v, want hongguo", b.mode)
 	}
 	if b.proxyURL != "socks5://127.0.0.1:1080" {
 		t.Fatalf("reloaded proxyURL = %q", b.proxyURL)

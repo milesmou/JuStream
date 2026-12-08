@@ -59,22 +59,29 @@ func (m appMode) String() string {
 	return "douyin"
 }
 
-func parseAppMode(s string) appMode {
+func parseSupportedAppMode(s string) (appMode, bool) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "douyin":
+		return modeDouyin, true
 	case "hongguo":
-		return modeHongguo
+		return modeHongguo, true
 	case "bilibili", "bili":
-		return modeBili
+		return modeBili, true
 	case "renren", "rrtv", "rrsp":
-		return modeRenren
+		return modeRenren, true
 	case "tvbox", "tv", "mytv":
-		return modeTVBox
+		return modeTVBox, true
 	case "fanqie", "fq", "novel", "myfanqie":
-		return modeFanqie
+		return modeFanqie, true
 	case "live", "mylive", "livehub":
-		return modeLive
+		return modeLive, true
 	}
-	return modeDouyin
+	return availableModes[0], false
+}
+
+func parseAppMode(s string) appMode {
+	m, _ := parseSupportedAppMode(s)
+	return m
 }
 
 // isShortVideo reports whether the shared Douyin/TikTok short-video surface

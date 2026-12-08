@@ -36,7 +36,7 @@ type Settings struct {
 var defaultSettings = Settings{
 	Theme: "dark", AutoNext: true, Danmaku: true, DanmakuDensity: 1, DanmakuSize: 1,
 	DanmakuOpacity: 0.85, DanmakuArea: 0.35, Subtitles: true, SubtitleBilingual: true,
-	SubtitleSize: 1, SkipIntroOutro: true, DefaultMode: ModeTVBox, TikTokRegion: "US",
+	SubtitleSize: 1, SkipIntroOutro: true, DefaultMode: ModeHongguo, TikTokRegion: "US",
 }
 
 // settingsStore keeps Settings in a file, written whole on each change.

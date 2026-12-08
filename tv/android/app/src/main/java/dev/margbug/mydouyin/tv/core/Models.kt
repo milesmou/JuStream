@@ -486,7 +486,7 @@ data class TvSettings(
     @SerialName("subtitleSize") val subtitleFontScale: Float = 1.0f,
     val skipIntroOutro: Boolean = true,
     val tiktokRegion: String = "US",
-    val defaultMode: Mode = Mode.TVBOX,
+    val defaultMode: Mode = Mode.HONGGUO,
     /** The definition Douyin and TikTok videos play in unless picked in the player; "" is 智能. */
     val preferredQuality: String = "",
 )

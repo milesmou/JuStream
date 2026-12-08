@@ -232,7 +232,7 @@ func TestSettingsModeAndHGRoundTrip(t *testing.T) {
 	}
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
-	if a.mode != modeDouyin || !a.hgDirect || !a.autoNext || a.volume != 0.6 {
+	if a.mode != modeHongguo || !a.hgDirect || !a.autoNext || a.volume != 0.6 {
 		t.Fatalf("legacy load mismatch: mode=%v hgDirect=%v autoNext=%v volume=%v", a.mode, a.hgDirect, a.autoNext, a.volume)
 	}
 

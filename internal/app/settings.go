@@ -298,11 +298,15 @@ func (a *app) loadSettings(file string) {
 	a.dmOverBars = s.DanmakuOverBars
 	a.setDanmakuBlock(s.DanmakuBlock)
 	a.orbit.theme = s.Theme
-	a.mode = parseAppMode(s.Mode)
+	a.modes = parseModeLayout(s.ModeOrder, s.HiddenModes)
+	if m, ok := parseSupportedAppMode(s.Mode); ok && !a.modes.hidden[m] {
+		a.mode = m
+	} else {
+		a.mode = a.modes.shown()[0]
+	}
 	if slices.ContainsFunc(launchPages, func(l struct{ value, label string }) bool { return l.value == s.StartPage }) {
 		a.launchPage = s.StartPage
 	}
-	a.modes = parseModeLayout(s.ModeOrder, s.HiddenModes)
 	a.hgDirect = hgDirect
 	a.hgSignerURL = strings.TrimSpace(s.HGSignerURL)
 	a.hgSignerToken = strings.TrimSpace(s.HGSignerToken)
