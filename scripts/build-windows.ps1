@@ -19,6 +19,7 @@ $tempRoot = Join-Path $env:LOCALAPPDATA "Alma Go/temp/$(Get-Date -Format yyyy-MM
 $work = Join-Path $tempRoot "mydouyin-build-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $oldProxy = @($env:HTTP_PROXY, $env:HTTPS_PROXY, $env:ALL_PROXY)
+$previousSigningKey = $env:MYGO_UPDATER_PRIVATE_KEY
 try {
     git -C $repo archive --format=zip -o (Join-Path $work 'source.zip') $revision
     if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the source commit.' }
@@ -27,6 +28,12 @@ try {
     $env:HTTP_PROXY = 'http://127.0.0.1:10808'
     $env:HTTPS_PROXY = $env:HTTP_PROXY
     $env:ALL_PROXY = 'socks5://127.0.0.1:10808'
+    if (-not $previousSigningKey) {
+        $keyPath = Join-Path $env:APPDATA 'mygo/update-keys/JuStream/mygo-update.key'
+        if (Test-Path -LiteralPath $keyPath -PathType Leaf) {
+            $env:MYGO_UPDATER_PRIVATE_KEY = (Get-Content -LiteralPath $keyPath -Raw).Trim()
+        }
+    }
     Push-Location $source
     try {
         $buildArgs = @('tool','mygo','build','-platform','windows/amd64','-o',$OutDir)
@@ -48,6 +55,7 @@ try {
     Write-Host "Source commit: $revision"
     Write-Host "Artifacts: $OutDir/windows-amd64"
 } finally {
+    $env:MYGO_UPDATER_PRIVATE_KEY = $previousSigningKey
     $env:HTTP_PROXY, $env:HTTPS_PROXY, $env:ALL_PROXY = $oldProxy
     Remove-Item $work -Recurse -Force
     if (-not $succeeded -and $managedOut -and -not $outExisted -and (Test-Path $OutDir)) {

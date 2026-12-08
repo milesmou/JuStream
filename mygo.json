@@ -1,7 +1,7 @@
 {
   "name": "MyDouyin",
   "identifier": "dev.margbug.mydouyin",
-  "version": "0.2.92",
+  "version": "0.1.0",
   "out": "build.noindex",
   "macos": {
     "minimumSystemVersion": "13.0"
@@ -11,7 +11,7 @@
     "icon.png"
   ],
   "updates": {
-    "publicKey": "B7L0fiMl3NgA3GUVbRP8BQpLcQ2dQRgQYgwPjEd2164=",
+    "publicKey": "ddRSnu2NMxb2e3wSbyn6qavOHnvUBlp/1N37z3BMKhU=",
     "github": "milesmou/JuStream",
     "deltas": 1
   }

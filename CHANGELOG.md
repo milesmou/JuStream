@@ -1,5 +1,11 @@
 # 更新说明
 
+## 0.1.0
+
+- 聚合视频 Windows x64 首个正式版，提供单文件程序。
+- Windows 从 JuStream GitHub Releases 检查更新，并在安装前验证更新包签名。
+- Android TV 提供 ARM64 安装包，设置中的当前版本仅显示版本号。
+
 ## 0.2.92
 
 - MyBili 番剧追番与断点续播、关注动态改版、空降助手及 macOS 长视频修复（感谢 @2269347446，#301 #302；感谢 @zhanghangjia666，#280；感谢 @magicqvq，#278；#303）：
