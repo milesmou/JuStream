@@ -154,6 +154,7 @@ private fun ReadyRoot(vm: AppViewModel) {
     if (base == RemoteState.DetailSheet) holder.SaveableStateProvider("detail") { DetailScreen(vm, blocked = remote is RemoteState.Modal) }
     if (base is RemoteState.LongPlayer) LongPlayerScreen(vm, base)
     if (base is RemoteState.ShortFeed) ShortFeedScreen(vm, base)
+    if (base is RemoteState.Reader) ReaderScreen(vm, base)
     if (remote is RemoteState.Modal) {
         when (remote.kind) {
             ModalKind.PHONE_REMOTE -> PhoneRemoteModal(vm)
@@ -171,7 +172,7 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
     }.focusGroup()
     if (!LocalIsTv.current) {
         Row(browseModifier.safeDrawingPadding()) {
-            Rail(vm, railFocus)
+            Rail(vm, railFocus, contentFocus)
             Box(Modifier.weight(1f).fillMaxSize().padding(start = 8.dp, end = 12.dp, top = 8.dp)) {
                 ContentPane(vm)
             }
@@ -190,7 +191,7 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
         ) {
             ContentPane(vm)
         }
-        Rail(vm, railFocus)
+        Rail(vm, railFocus, contentFocus)
     }
 }
 
@@ -219,7 +220,7 @@ private fun ContentPane(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ overlays
 
-private val modePickerOrder = listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.TVBOX, Mode.DOUYIN, Mode.LIVE)
+private val modePickerOrder = listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.TVBOX, Mode.DOUYIN, Mode.FANQIE, Mode.LIVE)
 
 @Composable
 private fun ModePickerOverlay(vm: AppViewModel) {

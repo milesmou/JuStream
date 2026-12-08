@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.97-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.98-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.2.97`（commit [`c23d10f`](https://github.com/margbug01/MyDouyin/commit/c23d10f2b93b2b903166f7eb094170943be9f3ef)，2026-12-08，选择性合入）
+- **对齐基线版本**：`v0.2.98`（commit [`4513790`](https://github.com/margbug01/MyDouyin/commit/451379092e9b8b88cf9705cbbc227730e21247ea)，2026-12-08，选择性合入）
 
-- **最近同步**：合入上游 [v0.2.97](https://github.com/margbug01/MyDouyin/tree/v0.2.97) 的四平台聚合直播、直播流与弹幕兼容改进、Android TV 手机遥控粘贴、下载目录、小窗切换与方向锁定、播放器隐身模式、设置保存修复及 Windows 播放依赖升级。按 JuStream 的频道顺序追加聚合直播，上游发布版本号、已下线频道入口和平台发布目标不合入。
+- **最近同步**：合入上游 [v0.2.98](https://github.com/margbug01/MyDouyin/tree/v0.2.98) 的 Android TV 番茄小说阅读模式、推荐页右键进内容区与自动续载修复、以及桌面端聚合直播窗格播放栏、小窗与虎牙原生扫码登录。按 JuStream 频道顺序加入番茄小说，上游发布版本号、已下线频道入口和英文 README 不合入。
 
 ## 本仓库改动记录
 

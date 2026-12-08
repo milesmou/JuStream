@@ -111,7 +111,7 @@ func TestAPIRequiresTheTokenAndAnswersTheEnvelope(t *testing.T) {
 	}
 	var ms struct{ Modes []ModeInfo }
 	call(t, c, "GET", "/api/v1/modes", nil, &ms)
-	if len(ms.Modes) != 6 || ms.Modes[0].ID != ModeTVBox || ms.Modes[0].AccentColor != "#0EA5E9" || ms.Modes[5].ID != ModeLive {
+	if len(ms.Modes) != 7 || ms.Modes[0].ID != ModeTVBox || ms.Modes[0].AccentColor != "#0EA5E9" || ms.Modes[5].ID != ModeLive || ms.Modes[6].ID != ModeFanqie {
 		t.Fatalf("modes = %+v", ms.Modes)
 	}
 	for _, mode := range []string{"nope", "youtube", "tiktok"} {
@@ -496,7 +496,8 @@ func TestHistoryFiltersUnknownHubSources(t *testing.T) {
 	c := startCore(t, Config{})
 	now := time.Now()
 	c.env.hub.RecordBatch([]hub.Item{
-		{Source: hub.Source("fanqie"), ID: "7001", Title: "番茄小说", WatchedAt: now},
+		{Source: hub.Source("manga"), ID: "9001", Title: "漫画", WatchedAt: now},
+		{Source: hub.Fanqie, ID: "src:mysrc:7001", Title: "自定义书源", WatchedAt: now},
 		{Source: hub.Douyin, ID: "7300000000000000001", Title: "抖音视频", WatchedAt: now.Add(-time.Minute)},
 	})
 	for _, path := range []string{"/api/v1/hub/history", "/api/v1/hub/history?limit=1"} {

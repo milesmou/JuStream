@@ -33,6 +33,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +53,7 @@ import dev.margbug.mydouyin.tv.ui.theme.TvDims
 
 /** The fixed-width navigation rail, with a scrollable list of the current mode's channels. */
 @Composable
-fun Rail(vm: AppViewModel, requester: FocusRequester) {
+fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
     val isTv = LocalIsTv.current
     val focusManager = LocalFocusManager.current
     val interaction = if (isTv) Modifier
@@ -59,6 +64,13 @@ fun Rail(vm: AppViewModel, requester: FocusRequester) {
             onEnter = {
                 if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
             }
+        }
+        .onKeyEvent {
+            // The expanded rail covers a portrait grid's first column, so → finds nothing when that
+            // column holds the page's only card (#377); go into the page then.
+            if (it.type != KeyEventType.KeyDown || it.key != Key.DirectionRight) return@onKeyEvent false
+            if (!focusManager.moveFocus(FocusDirection.Right)) runCatching { content.requestFocus() }
+            true
         }
         .focusGroup()
     else Modifier

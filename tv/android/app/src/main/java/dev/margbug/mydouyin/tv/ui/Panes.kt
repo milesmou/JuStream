@@ -420,7 +420,7 @@ fun SettingsPane(vm: AppViewModel) {
             item { SettingRow("代理", s.proxyUrl.ifEmpty { "跟随系统" } + " · 用手机修改") { vm.openPhoneRemote() } }
             item { SettingRow("默认启动平台", vm.modeInfo(s.defaultMode).label) { set { it.copy(defaultMode = cycle(Mode.available, it.defaultMode)) } } }
             item { SettingsHeader("账号") }
-            items(Mode.available.filter { it != Mode.TVBOX }, key = { "acct-${it.id}" }) { m -> // MyTV has no account
+            items(Mode.available.filter { it != Mode.TVBOX && it != Mode.FANQIE }, key = { "acct-${it.id}" }) { m -> // MyTV and MyFanqie have no account
                 val st = vm.auth.modes[m.id]
                 val info = vm.modeInfo(m)
                 val signedIn = st?.signedIn ?: info.signedIn
