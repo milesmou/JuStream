@@ -1238,7 +1238,7 @@ func (a *app) dock(c *ui.Context, h float32) {
 			items = append(items, dockItem{key: "tt-live", icon: iconLive, label: "直播", page: a.ttLive})
 		}
 	} else {
-		items = []dockItem{{key: "home", icon: iconOrbit, label: "引力场", page: a.home}}
+		items = []dockItem{{key: "home", icon: iconOrbit, label: "发现", page: a.home}}
 		if a.picks != nil {
 			items = append(items, dockItem{key: "picks", icon: iconCompass, label: "精选", page: a.picks})
 		}

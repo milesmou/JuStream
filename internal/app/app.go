@@ -3089,7 +3089,7 @@ func (a *app) setSearchVideos(p *page, on bool) {
 
 // launchPages are the roots 抖音 can open on at launch (#257), 引力场 as
 // before unless the settings pick another.
-var launchPages = []struct{ value, label string }{{"", "引力场"}, {"picks", "精选"}, {"feed", "推荐"}}
+var launchPages = []struct{ value, label string }{{"", "发现"}, {"picks", "精选"}, {"feed", "推荐"}}
 
 // launchRoot is the root 抖音 opens on at launch.
 func (a *app) launchRoot() *page {
@@ -4304,7 +4304,7 @@ func Run() error {
 		feed: &page{title: "推荐", next: c.Feed}, tabPages: map[int]*page{}}
 	a.picks = picksPage(c, "精选", 0)
 	a.tabPages[0] = a.picks
-	a.home = &page{title: "引力场", grid: true}
+	a.home = &page{title: "发现", grid: true}
 	a.orbitPicks = a.orbitPicksPage(c)
 	a.orbit = orbitState{source: orbitPicks}
 	a.loadOrbitCache()

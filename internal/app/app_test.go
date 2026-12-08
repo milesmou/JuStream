@@ -1566,7 +1566,7 @@ func TestRootsKeepWhatWasOpen(t *testing.T) {
 	for i, s := range a.picks.list {
 		s.v.ID, s.v.Desc = fmt.Sprint("p", i), fmt.Sprint("精选视频", i)
 	}
-	a.home = &page{title: "引力场", grid: true}
+	a.home = &page{title: "发现", grid: true}
 	a.orbit.source = orbitPicks
 	a.pages = []*page{a.home}
 	a.mine = map[string]*page{}
@@ -1592,7 +1592,7 @@ func TestRootsKeepWhatWasOpen(t *testing.T) {
 
 	click("精选视频2")
 	click("我的")
-	click("引力场")
+	click("发现")
 	if playing() != "p2" {
 		t.Fatalf("引力场 again: %q playing, %d pages", playing(), len(a.pages))
 	}
