@@ -502,6 +502,33 @@ func TestDockLabelsSetting(t *testing.T) {
 	tt := newTester(a)
 	tt.Frame()
 	names := func() int { return strings.Count(strings.Join(tt.Texts(), "\n"), "精选") }
+	if embeddedDock {
+		if n := names(); n != 2 {
+			t.Fatalf("embedded dock should show 精选 at rest: %d in %q", n, tt.Texts())
+		}
+		rest := railButton(t, tt, "精选")
+		if rest.W != dockEmbeddedW-20 || rest.X < 0 || rest.X+rest.W > contentLeft || rest.Y < topBarHeight {
+			t.Fatalf("embedded dock button outside its gutter: %+v", rest)
+		}
+		tt.Move(rest.X+rest.W/2, rest.Y+rest.H/2)
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+		if hovered := railButton(t, tt, "精选"); hovered != rest || names() != 2 {
+			t.Fatalf("hover changed the embedded dock: %+v, at rest %+v", hovered, rest)
+		}
+		shot(t, tt, "windows-embedded-dock.png")
+		a.cur().grid = true // a browsing page keeps its rail at this window height
+		tt.SetSize(900, 240)
+		tt.Frame()
+		tt.Scroll(rest.X+rest.W/2, topBarHeight+48, 0, 68)
+		tt.Advance(time.Second)
+		tt.Frame()
+		if scrolled := railButton(t, tt, "精选"); scrolled.H <= 0 || scrolled.Y >= rest.Y {
+			t.Fatalf("embedded dock should scroll in a short window: %+v, at rest %+v", scrolled, rest)
+		}
+		return
+	}
 	if n := names(); n != 1 {
 		t.Fatalf("dock at rest should name 精选 once, for its button: %d in %q", n, tt.Texts())
 	}

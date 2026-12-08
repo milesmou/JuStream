@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -383,15 +384,16 @@ const (
 	dockLeft       = float32(16)
 	dockCollapsedW = float32(58)
 	dockExpandedW  = float32(124)
+	dockEmbeddedW  = float32(80)
 	dockRowH       = float32(42) // a dock entry, its name beside the icon
 	dockStackedH   = float32(52) // a dock entry with its name under the icon (#151)
-	// contentLeft is where a page's content starts, right of the dock at rest;
-	// the dock, opened, goes over it.
+	// The embedded Windows dock also fits inside this content gutter.
 	contentLeft = dockLeft + dockCollapsedW + 14
 	// dockAwayLeft is where it starts while the dock is away (pageLeft), and
 	// dockEdgeW the strip along the window's left edge that brings it back.
 	dockAwayLeft = float32(16)
 	dockEdgeW    = float32(10)
+	embeddedDock = runtime.GOOS == "windows"
 )
 
 // dockAway reports whether 播放时隐藏侧栏 has the dock out of the way: a
@@ -1119,29 +1121,40 @@ func (a *app) topRight(c *ui.Context) {
 // the dock then as narrow as at rest.
 type dockLook struct {
 	stacked    bool
+	width      float32
 	labelAlpha float32
 }
 
 // dockFrame starts a mode's left dock of rows entries and divs dividers,
-// centred down a window winH high, and tells its entries how to look.
+// and tells its entries how to look.
 func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int) (ui.Element, dockLook) {
-	look := dockLook{stacked: a.dockLabels}
-	estH := 16 + float32(rows)*(onOff(look.stacked, dockStackedH, dockRowH)+5) + float32(divs)*9
-	dock := ui.Column(c.Key(key)).Absolute().Left(dockLeft).Top(max(66, (winH-estH)/2)).
-		Padding(8, 7).Gap(5).Radius(22).Clip().AlignItems(ui.Stretch).
-		Background(pal.dockTint).Border(1, pal.dockBorder).
-		InsetShadow(0, 1, 0, 0, pal.dockInset).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
+	look := dockLook{stacked: embeddedDock || a.dockLabels, width: dockCollapsedW}
+	var dock ui.Element
+	peekW := dockLeft + dockExpandedW
+	if embeddedDock {
+		look.width = dockEmbeddedW
+		peekW = dockEmbeddedW
+		dock = ui.Scroll(c.Key(key)).Absolute().Left(0).Top(topBarHeight).Bottom(0).
+			Padding(8, 10).Gap(4).AlignItems(ui.Stretch).Background(pal.bg).
+			InsetShadow(-1, 0, 0, 0, pal.hairline).ScrollbarInsets(4, 1, 4, 0).ZIndex(35)
+	} else {
+		estH := 16 + float32(rows)*(onOff(look.stacked, dockStackedH, dockRowH)+5) + float32(divs)*9
+		dock = ui.Column(c.Key(key)).Absolute().Left(dockLeft).Top(max(66, (winH-estH)/2)).
+			Padding(8, 7).Gap(5).Radius(22).Clip().AlignItems(ui.Stretch).
+			Background(pal.dockTint).Border(1, pal.dockBorder).
+			InsetShadow(0, 1, 0, 0, pal.dockInset).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
+	}
 	if a.dockAway() {
 		// Away, it waits past the window's left edge: the pointer at that edge
 		// brings it out over the page, until it leaves the dock.
 		edge := ui.Box(c.Key(key + "-edge")).Absolute().Left(0).Top(topBarHeight).Bottom(0).ZIndex(34)
 		out := edge.Hovered() || dock.Hovered()
-		edge.Width(onOff(out, dockLeft+dockExpandedW, dockEdgeW))
+		edge.Width(onOff(out, peekW, dockEdgeW))
 		shown := dock.AnimateTo("away", onOff(out, float32(1), 0), ui.Snappy)
-		dock.Translate(-(dockLeft+dockExpandedW+40)*(1-shown), 0)
+		dock.Translate(-(peekW+40)*(1-shown), 0)
 	}
 	if look.stacked {
-		return dock.Width(dockCollapsedW), look
+		return dock.Width(look.width), look
 	}
 	progress := min(max(dock.AnimateTo("expand", onOff(dock.Hovered(), float32(1), 0), ui.Snappy), 0), 1)
 	look.labelAlpha = min(max((progress-0.2)/0.8, 0), 1)
@@ -1186,7 +1199,7 @@ func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, act
 				size = min(size, onOff(len(w) > 10, float32(7.5), onOff(len(w) > 8, float32(8.5), size)))
 			}
 			ui.Text(c, tl(label)).FontSize(size).LineHeight(1.05).FontWeight(onOff(on, 600, 500)).TextColor(color).
-				MaxLines(2).TextAlign(ui.Center).MaxWidth(dockCollapsedW - 12)
+				MaxLines(2).TextAlign(ui.Center).MaxWidth(look.width - 12)
 		case look.stacked:
 			ui.Text(c, tl(label)).FontSize(11).FontWeight(onOff(on, 600, 500)).TextColor(color).SingleLine()
 		case look.labelAlpha > 0.01:
@@ -1266,7 +1279,7 @@ func (a *app) dock(c *ui.Context, h float32) {
 		if dockRow(c, "dock:hist", iconHistory, "历史", a.hubUI.open, pal.strong, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "dock:downloads", iconDownload, "下载列表", a.dl.open, pal.strong, look, "") {
+		if dockRow(c, "dock:downloads", iconDownload, onOff(embeddedDock, "下载", "下载列表"), a.dl.open, pal.strong, look, "") {
 			a.dl.open = true
 		}
 		ui.Box(c.Key("div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)

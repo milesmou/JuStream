@@ -991,9 +991,11 @@ func (a *app) settingsBody(c *ui.Context) {
 					a.uiScale = uiScales[slices.Index(labels, v)]
 				})
 			})
-			row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
-				ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
-			})
+			if !embeddedDock {
+				row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
+					ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
+				})
+			}
 			row("播放时隐藏侧栏", "播放视频时左侧栏收起，画面用满宽度；鼠标移到窗口左边缘时滑出", func() {
 				ui.Switch(c.Key("dockAway"), &a.dockAwayWhilePlaying).Label(tl("播放时隐藏侧栏开关"))
 			})

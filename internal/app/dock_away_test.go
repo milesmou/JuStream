@@ -20,14 +20,15 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 	}
-	// The dock's 下载列表 as shown: empty while past the window's edge.
+	// The download button's bounds are empty while the dock is offscreen.
 	dockButton := func() ui.Rect {
 		t.Helper()
-		return railButton(t, tt, "下载列表")
+		return railButton(t, tt, onOff(embeddedDock, "下载", "下载列表"))
 	}
 	settle()
 	caption, _ := tt.Find("@作者")
-	if r := dockButton(); r.W == 0 || r.X < dockLeft {
+	minX := onOff(embeddedDock, float32(0), dockLeft)
+	if r := dockButton(); r.W == 0 || r.X < minX {
 		t.Fatalf("off: the dock at %+v", r)
 	}
 
@@ -53,7 +54,7 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	tt.Move(4, 400)
 	settle()
 	shot(t, tt, "dock-peek.png")
-	if r := dockButton(); r.W == 0 || r.X < dockLeft {
+	if r := dockButton(); r.W == 0 || r.X < minX {
 		t.Fatalf("pointer at the left edge: the dock at %+v", r)
 	}
 	if a.edge.open {
