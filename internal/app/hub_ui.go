@@ -509,7 +509,7 @@ func (a *app) hubResume(it hub.Item) {
 			a.biliOpenPGCAt(season, it.Ref, it.Title, it.Cover, it.Progress)
 			return
 		}
-		a.biliOpenVideoAt(bili.Video{BVID: it.ID, Title: it.Title, Cover: it.Cover, Duration: it.Duration}, it.Progress)
+		a.biliOpenVideoAt(bili.Video{BVID: it.ID, CID: it.Ref, Title: it.Title, Cover: it.Cover, Duration: it.Duration}, it.Progress)
 	case hub.Renren:
 		epSID := ""
 		if it.Ref > 0 {
