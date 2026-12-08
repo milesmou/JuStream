@@ -219,9 +219,11 @@ private fun ContentPane(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ overlays
 
+private val modePickerOrder = listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.TVBOX, Mode.DOUYIN)
+
 @Composable
 private fun ModePickerOverlay(vm: AppViewModel) {
-    val cardFocus = remember { Mode.available.map { FocusRequester() } }
+    val cardFocus = remember { modePickerOrder.map { FocusRequester() } }
     val inputMode = LocalInputModeManager.current.inputMode
     OverlayFrame(Color(0xE6000000), { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }) {
         Column(
@@ -235,8 +237,8 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                 modifier = Modifier.horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                // Keep all seven focus targets available, even when some cards are outside the viewport.
-                Mode.available.forEachIndexed { index, m ->
+                // Keep focus targets available even when their cards are outside the viewport.
+                modePickerOrder.forEachIndexed { index, m ->
                     val info = vm.modeInfo(m)
                     val accent = accentOf(m, info)
                     CompositionLocalProvider(LocalAccent provides accent) {
@@ -282,7 +284,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
     LaunchedEffect(inputMode) {
         if (inputMode == InputMode.Keyboard) {
             withFrameNanos { }
-            cardFocus[Mode.available.indexOf(vm.mode).coerceAtLeast(0)].requestFocus()
+            cardFocus[modePickerOrder.indexOf(vm.mode).coerceAtLeast(0)].requestFocus()
         }
     }
 }
