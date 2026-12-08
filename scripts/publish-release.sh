@@ -80,7 +80,7 @@ fi
 # Collect publishable files from the release output directory (both root and platform subdirs).
 immutable_files=()
 mutable_files=()
-github_files=() # unversioned build output (MyDouyin.exe): GitHub Release only
+github_files=() # unversioned build output (JuStream.exe): GitHub Release only
 all_files=()
 
 collect_file() {
@@ -102,7 +102,7 @@ collect_file() {
       ;;
     *.dmg|*.exe|*.tar.gz|*.delta|*.zip|*.deb|*.rpm|*.apk)
       # R2 caches these for a year as immutable, which only a name that
-      # changes every release can bear. The bare build, as MyDouyin.exe,
+      # changes every release can bear. The bare build, as JuStream.exe,
       # keeps its name: on R2 it would stay the version first cached, and
       # nothing (updater, install scripts, README) fetches it from there.
       case "$base" in

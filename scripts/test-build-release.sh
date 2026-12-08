@@ -48,7 +48,7 @@ fi
 # Verify no external FFmpeg binaries are staged for Windows builds.
 [[ ! -e resources/windows-amd64/ffmpeg.exe ]] || { echo "unexpected ffmpeg.exe in snapshot" >&2; exit 2; }
 mkdir -p "$out/windows-amd64" "$out/darwin-arm64"
-printf 'ok\n' >"$out/windows-amd64/MyDouyin.exe"
+printf 'ok\n' >"$out/windows-amd64/JuStream.exe"
 printf 'ok\n' >"$out/darwin-arm64/MyDouyin.app"
 EOF
 chmod +x "$fake_bin/go"

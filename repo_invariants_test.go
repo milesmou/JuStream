@@ -341,6 +341,6 @@ func TestDesignIconsExcludedFromAppResources(t *testing.T) {
 		}) {
 			continue
 		}
-		t.Errorf("resources/%s would ship next to MyDouyin.exe: exclude it in mygo.json, or change this test if the app reads it at run time", e.Name())
+		t.Errorf("resources/%s would ship next to JuStream.exe: exclude it in mygo.json, or change this test if the app reads it at run time", e.Name())
 	}
 }
