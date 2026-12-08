@@ -86,21 +86,21 @@ func (a *app) brandLogo() *ui.Bitmap { return modeLogo(a.mode) }
 func modeTitle(m appMode) string {
 	switch m {
 	case modeHongguo:
-		return "MyHongguo"
+		return "Hongguo"
 	case modeTikTok:
-		return "MyTikTok"
+		return "TikTok"
 	case modeBili:
-		return "MyBili"
+		return "Bili"
 	case modeYouTube:
-		return "MyYouTube"
+		return "YouTube"
 	case modeRenren:
-		return "MyRenren"
+		return "Renren"
 	case modeTVBox:
-		return "MyTV"
+		return "TV"
 	case modeFanqie:
-		return "MyFanqie"
+		return "Fanqie"
 	}
-	return "MyDouyin"
+	return "Douyin"
 }
 
 func modeLogo(m appMode) *ui.Bitmap {
@@ -710,13 +710,13 @@ func (m appMode) available() bool {
 	return int(m) < modeCount && m != modeYouTube && m != modeTikTok
 }
 
-var availableModes = []appMode{modeDouyin, modeHongguo, modeBili, modeRenren, modeTVBox, modeFanqie}
+var availableModes = []appMode{modeHongguo, modeBili, modeRenren, modeTVBox, modeDouyin, modeFanqie}
 
 // modeLayout is the order the modes are listed in and the ones the lists
 // leave out (#197), which the brand menu, the edge dock and 循环切换模式 go
-// by alike. Its zero value lists every mode, in appMode's order.
+// by alike. Its zero value follows availableModes.
 type modeLayout struct {
-	rank   [modeCount]int8 // where each mode is listed; ties keep appMode's order
+	rank   [modeCount]int8 // where each mode is listed; ties keep the default order
 	hidden [modeCount]bool
 }
 
@@ -912,7 +912,7 @@ func brandBarLeftFor(goos string) float32 {
 	if goos == "windows" || goos == "linux" {
 		return 20
 	}
-	return contentLeft + 8
+	return floatingDockContentLeft + 8
 }
 
 func brandBarLeft() float32 {
@@ -970,7 +970,7 @@ var modeAbout = [modeCount]struct{ short, sub string }{
 	modeBili:    {"B站", "B站首页 · 热门 · 弹幕"},
 	modeYouTube: {"YouTube", "YouTube · 双语字幕 · 订阅"},
 	modeRenren:  {"人人", "人人视频 · 美剧韩剧 · 弹幕"},
-	modeTVBox:   {"MyTV", "TVBox 订阅 · T4 / CMS · 直播"},
+	modeTVBox:   {"TV", "TVBox 订阅 · T4 / CMS · 直播"},
 	modeFanqie:  {"番茄", "番茄小说 · 书架 · 阅读"},
 }
 

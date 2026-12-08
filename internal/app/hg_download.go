@@ -87,7 +87,7 @@ func (a *app) hgDownload(hp *hgPlayer, idx int) {
 	}
 	ep := hp.episodes[idx]
 	if j := a.dl.find(platformHongguo, ep.ID); j != nil && (j.cancel != nil || j.queued) {
-		a.toast = "已在下载列表中"
+		a.toast = "已在下载队列中"
 		return
 	}
 	dst, err := hgEpisodeDst(hp.series.Title, hp.episodeNumber(idx), len(hp.episodes))

@@ -89,7 +89,7 @@ func TestFanqieModeRegistrationAndShortcut(t *testing.T) {
 			t.Fatalf("parseAppMode(%q) = %v, want modeFanqie", raw, got)
 		}
 	}
-	if modeFanqie.String() != "fanqie" || modeTitle(modeFanqie) != "MyFanqie" || modeLogo(modeFanqie) != fanqieLogo {
+	if modeFanqie.String() != "fanqie" || modeTitle(modeFanqie) != "Fanqie" || modeLogo(modeFanqie) != fanqieLogo {
 		t.Fatalf("mode identity mismatch: str=%q title=%q logo=%v", modeFanqie.String(), modeTitle(modeFanqie), modeLogo(modeFanqie))
 	}
 	if modeCount != int(modeFanqie)+1 {
@@ -131,7 +131,7 @@ func TestFanqieModeRegistrationAndShortcut(t *testing.T) {
 	if !a.mainVideo.off {
 		t.Fatal("expected mainVideo.off == true in modeFanqie")
 	}
-	for _, want := range []string{"MyFanqie", "我的书架", "书架还是空的", "逛逛书城"} {
+	for _, want := range []string{"Fanqie", "我的书架", "书架还是空的", "逛逛书城"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q in empty Fanqie shelf: %q", want, tt.Texts())
 		}
@@ -182,7 +182,7 @@ func TestFanqieSideDropMessages(t *testing.T) {
 		t.Fatalf("from fanqie drop bili: act=%v, want dropBeside", act)
 	}
 	// MyFanqie in the main pane moves beside with its book, playing or not.
-	if act, msg := a.sideDropOf(modeFanqie); act != dropPin || msg != "把主栏的 MyFanqie 放到副栏" {
+	if act, msg := a.sideDropOf(modeFanqie); act != dropPin || msg != "把主栏的 Fanqie 放到副栏" {
 		t.Fatalf("from fanqie drop fanqie: act=%v %q, want dropPin", act, msg)
 	}
 }

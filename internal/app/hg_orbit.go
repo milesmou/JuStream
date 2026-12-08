@@ -542,7 +542,7 @@ func (a *app) hgOrbitCenterHub(c *ui.Context, h *hgApp, w, hWin float32) {
 
 		if h.orbit.source == hgOrbitTrack && !hasCards {
 			b := ui.ButtonBase(c.Key("hg-orbit-track-empty")).Margin(12, 0, 0, 0).Height(30).PaddingX(14).Radius(15).
-				Center().Background(pal.pillBg).Border(1, pal.pillBorder).FocusRing(false).Label(tl("去双星引力场看看"))
+				Center().Background(pal.pillBg).Border(1, pal.pillBorder).FocusRing(false).Label(tl("去看看双星"))
 			b.Children(func() {
 				ui.Text(c, tl("暂无追剧记录 · 切回双星")).FontSize(12).FontWeight(500).TextColor(pal.muted)
 			})

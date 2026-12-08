@@ -23,7 +23,7 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 	// The download button's bounds are empty while the dock is offscreen.
 	dockButton := func() ui.Rect {
 		t.Helper()
-		return railButton(t, tt, onOff(embeddedDock, "下载", "下载列表"))
+		return railButton(t, tt, "下载")
 	}
 	settle()
 	caption, _ := tt.Find("@作者")

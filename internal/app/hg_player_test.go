@@ -1575,10 +1575,17 @@ func TestHGPlayerUpcomingSeasonKeepsPlaybackAndEmptySeriesShowsNotice(t *testing
 				if id == "s-empty" {
 					return nil, nil
 				}
-				return []hg.Season{
-					{SeriesID: "s3", Label: "第3季", Title: "保镖第三季", EpisodeCount: 2, ReleaseStatus: hg.ReleaseFinished, Current: id == "s3"},
-					{SeriesID: "s4", Label: "第4季", Title: "保镖第四季", EpisodeCount: 0, ReleaseStatus: hg.ReleaseUpcoming, StatusText: "待上线", Current: id == "s4"},
-				}, nil
+				var seasons []hg.Season
+				for n := 1; n <= 7; n++ {
+					seriesID := fmt.Sprintf("s%d", n)
+					seasons = append(seasons, hg.Season{SeriesID: seriesID, Label: fmt.Sprintf("第%d季", n), EpisodeCount: 2, ReleaseStatus: hg.ReleaseFinished, Current: id == seriesID})
+				}
+				seasons = append(seasons, hg.Season{SeriesID: "s8", Label: "第8季", ReleaseStatus: hg.ReleaseUpcoming, StatusText: "待上线"})
+				for n := 9; n <= 17; n++ {
+					seriesID := fmt.Sprintf("s%d", n)
+					seasons = append(seasons, hg.Season{SeriesID: seriesID, Label: fmt.Sprintf("第%d季", n), EpisodeCount: 2, ReleaseStatus: hg.ReleaseFinished, Current: id == seriesID})
+				}
+				return seasons, nil
 			},
 		},
 		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
@@ -1596,30 +1603,54 @@ func TestHGPlayerUpcomingSeasonKeepsPlaybackAndEmptySeriesShowsNotice(t *testing
 	tt.Frame()
 
 	a.hgOpenPlayer(
-		hg.Series{ID: "s3", Title: "保镖第三季", EpisodeCount: 2, ReleaseStatus: hg.ReleaseFinished},
+		hg.Series{ID: "s15", Title: "保镖第十五季", EpisodeCount: 2, ReleaseStatus: hg.ReleaseFinished},
 		[]hg.Episode{{ID: "ep-1", Index: 1}, {ID: "ep-2", Index: 2}},
 		0,
 	)
 	a.hg.player.drawerOpen = true
 	waitUntil(t, a, tt, "player seasons and playback ready", func() bool {
-		return a.hg.player != nil && a.hg.player.pl.vp != nil && len(a.hg.player.seasons) == 2
+		return a.hg.player != nil && a.hg.player.pl.vp != nil && len(a.hg.player.seasons) == 17
 	})
 	tt.Frame()
 
-	if !tt.HasText("第4季 · 待上线") {
-		t.Fatalf("player drawer missing upcoming season pill: %q", tt.Texts())
+	if !tt.HasText("第11季") || !tt.HasText("第17季") || tt.HasText("第10季") {
+		t.Fatalf("expected only the current season's group, texts=%q", tt.Texts())
 	}
-	if err := tt.Click("第4季 · 待上线"); err != nil {
+	if err := tt.Click("1-10季"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("第10季") || tt.HasText("第11季") {
+		t.Fatalf("expected only seasons 1 through 10, texts=%q", tt.Texts())
+	}
+
+	first, firstShown := tt.Find("第1季")
+	upcoming, upcomingShown := tt.Find("第8季 · 待上线")
+	episode, episodeShown := tt.Find("第1集")
+	if !episodeShown || first.W != episode.W || first.H != episode.H {
+		t.Fatalf("season tile and episode tile sizes differ: season=%+v, episode=%+v", first, episode)
+	}
+	if !firstShown || !upcomingShown || upcoming.Y <= first.Y {
+		t.Fatalf("season pills did not wrap: first=%+v, upcoming=%+v, texts=%q", first, upcoming, tt.Texts())
+	}
+	fifth, fifthShown := tt.Find("第5季")
+	secondEp, secondEpShown := tt.Find("第2集")
+	seasonCenter := (first.X + fifth.X + fifth.W) / 2
+	episodeCenter := (episode.X + secondEp.X + secondEp.W) / 2
+	if !fifthShown || fifth.Y != first.Y || !secondEpShown || math.Abs(float64(seasonCenter-episodeCenter)) > 1 {
+		t.Fatalf("season and episode rows do not share a center: season=%v, episode=%v", seasonCenter, episodeCenter)
+	}
+	if err := tt.Click("第8季 · 待上线"); err != nil {
 		t.Fatalf("click upcoming season pill in drawer failed: %v", err)
 	}
 	tt.Frame()
 
 	// Clicking an upcoming season in the player must NOT interrupt active playback or fetch episodes.
-	if a.hg.player.series.ID != "s3" || a.hg.player.pl.vp == nil {
+	if a.hg.player.series.ID != "s15" || a.hg.player.pl.vp == nil {
 		t.Fatalf("active playback interrupted: series=%s vp=%v", a.hg.player.series.ID, a.hg.player.pl.vp)
 	}
-	if !tt.HasText("第4季暂未上线") && a.toast != "第4季暂未上线" {
-		t.Fatalf("expected toast %q, toast=%q texts=%q", "第4季暂未上线", a.toast, tt.Texts())
+	if !tt.HasText("第8季暂未上线") && a.toast != "第8季暂未上线" {
+		t.Fatalf("expected toast %q, toast=%q texts=%q", "第8季暂未上线", a.toast, tt.Texts())
 	}
 	if epCalls.Load() != 0 {
 		t.Fatalf("ListEpisodes called %d times on upcoming season click, want 0", epCalls.Load())
@@ -2639,7 +2670,7 @@ func TestEdgeModeDock(t *testing.T) {
 	waitUntil(t, a, tt, "episode 1 playing", func() bool { return a.hg.player.pl.vp != nil && !a.hg.player.loading })
 	a.modes.hide(modeTikTok, true)
 	docked := func() bool {
-		_, ok := tt.Find("切换到 MyBili")
+		_, ok := tt.Find("切换到 Bili")
 		return ok
 	}
 	rest := func(x float32, d time.Duration) {
@@ -2657,7 +2688,7 @@ func TestEdgeModeDock(t *testing.T) {
 	if !docked() {
 		t.Fatalf("no dock after resting at the edge; texts %q", tt.Texts())
 	}
-	if _, ok := tt.Find("切换到 MyTikTok"); ok {
+	if _, ok := tt.Find("切换到 TikTok"); ok {
 		t.Fatal("the dock lists TikTok, which is hidden")
 	}
 	rest(40, time.Second)
@@ -2683,7 +2714,7 @@ func TestEdgeModeDock(t *testing.T) {
 	}
 
 	rest(2, 300*time.Millisecond)
-	if err := tt.Click("切换到 MyDouyin"); err != nil {
+	if err := tt.Click("切换到 Douyin"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -2724,7 +2755,7 @@ func TestEdgeModeDockInSplit(t *testing.T) {
 	if !tt.HasText("红果·副") {
 		t.Fatalf("the dock does not mark 红果 beside: %q", tt.Texts())
 	}
-	if err := tt.Click("切换到 MyHongguo"); err != nil {
+	if err := tt.Click("切换到 Hongguo"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

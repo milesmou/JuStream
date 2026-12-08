@@ -30,8 +30,6 @@ const (
 
 func (r hgRootKind) title() string {
 	switch r {
-	case hgRootOrbit:
-		return "引力场"
 	case hgRootDiscover:
 		return "发现"
 	case hgRootRank:
@@ -45,7 +43,7 @@ func (r hgRootKind) title() string {
 	case hgRootFeed:
 		return "刷剧"
 	default:
-		return "引力场"
+		return "搜剧"
 	}
 }
 
@@ -164,6 +162,7 @@ type hgPage struct {
 	series         hg.Series
 	episodes       []hg.Episode
 	seasons        []hg.Season
+	seasonPicker   hgSeasonPickerState
 	recommends     []hg.Series
 	reviews        *hgCommentFeed
 	epGroup        int

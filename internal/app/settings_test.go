@@ -507,7 +507,7 @@ func TestDockLabelsSetting(t *testing.T) {
 			t.Fatalf("embedded dock should show 精选 at rest: %d in %q", n, tt.Texts())
 		}
 		rest := railButton(t, tt, "精选")
-		if rest.W != dockEmbeddedW-20 || rest.X < 0 || rest.X+rest.W > contentLeft || rest.Y < topBarHeight {
+		if rest.X != dockEmbeddedPad || rest.W != dockEmbeddedW-2*dockEmbeddedPad || rest.Y < topBarHeight || contentLeft != dockEmbeddedW+8 {
 			t.Fatalf("embedded dock button outside its gutter: %+v", rest)
 		}
 		tt.Move(rest.X+rest.W/2, rest.Y+rest.H/2)

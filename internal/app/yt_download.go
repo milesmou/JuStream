@@ -367,9 +367,9 @@ func (a *app) ytDownloadDialogs(c *ui.Context) {
 	}
 	ui.DialogBase(c.Key("yt-downloads"), &y.downloadsOpen, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
+		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载"))
 		ui.Row(c.Key("yt-downloads-head")).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("下载")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
 			if iconButton(c.Key("yt-downloads-close"), iconClose, 16, pal.muted, "关闭").Clicked() {
 				y.downloadsOpen = false
 			}

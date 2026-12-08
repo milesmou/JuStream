@@ -78,7 +78,7 @@ func (a *app) ytDock(c *ui.Context, y *ytApp, winH float32) {
 		if dockRow(c, "yt-dock:hist", iconHistory, "历史", a.hubUI.open, pal.accent, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "yt-dock:downloads", iconDownload, "下载列表", y.downloadsOpen, pal.accent, look, "") {
+		if dockRow(c, "yt-dock:downloads", iconDownload, "下载", y.downloadsOpen, pal.accent, look, "") {
 			y.downloadsOpen = true
 		}
 		ui.Box(c.Key("yt-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)

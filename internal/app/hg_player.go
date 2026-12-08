@@ -91,17 +91,18 @@ func (h *hgStageHUD) wantClear(key string, now time.Time, px, py float32, over, 
 // hgPlayer manages active episode playback, 75% next-episode pre-resolution,
 // per-series progress checkpointing, danmaku playback, and the episode drawer.
 type hgPlayer struct {
-	series     hg.Series
-	episodes   []hg.Episode
-	seasons    []hg.Season
-	feed       bool // in 刷剧: the wheel and ↑/↓ move to another drama
-	epIdx      int
-	epGroup    int
-	drawerOpen bool
-	drawerInit bool
-	drawerFull theaterDrawer
-	drawerTab  int // 0 = 选集, 1 = 评论, 2 = 弹幕
-	commentTab int // 0 = 本集评论, 1 = 剧评
+	series       hg.Series
+	episodes     []hg.Episode
+	seasons      []hg.Season
+	seasonPicker hgSeasonPickerState
+	feed         bool // in 刷剧: the wheel and ↑/↓ move to another drama
+	epIdx        int
+	epGroup      int
+	drawerOpen   bool
+	drawerInit   bool
+	drawerFull   theaterDrawer
+	drawerTab    int // 0 = 选集, 1 = 评论, 2 = 弹幕
+	commentTab   int // 0 = 本集评论, 1 = 剧评
 
 	picking   bool // the 选集 key opened the drawer: the arrows move pick, Enter plays it (pickingEpisodes)
 	pick      int
@@ -2624,41 +2625,40 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 			return
 		}
 
-		// Multi-season pills
-		if len(hp.seasons) > 1 {
-			ui.ScrollHorizontal(c.Key("hg-drawer-seasons")).Height(34+barGutter).Padding(6, 14, barGutter, 14).Gap(6).AlignItems(ui.Center).Children(func() {
-				for i, sn := range hp.seasons {
-					label := a.hgSeasonLabel(sn, i)
-					on := sn.SeriesID == hp.series.ID
-					if a.hgSeasonPill(c, fmt.Sprintf("pseason:%s:%d", sn.SeriesID, i), label, on, sn.IsUpcoming()) {
-						a.hgPlayerSwitchSeason(sn, false)
-					}
+		scroll := ui.Scroll(c.Key("hg-drawer-scroll")).Grow(1).MinHeight(0).Padding(10, hgDrawerPadX, 16, hgDrawerPadX).Gap(8)
+		gridW := cmp.Or(scroll.Bounds().W, float32(hgDrawerWidth)) - 2*hgDrawerPadX
+		hp.pickCols = max(1, int((gridW+hgEpisodeGap)/(hgEpisodeCellW+hgEpisodeGap)))
+		scroll.Children(func() {
+			if len(hp.seasons) > 1 {
+				a.hgSeasonPicker(c, "hg-drawer-seasons", hp.seasons, hp.series.ID, &hp.seasonPicker, func(sn hg.Season) {
+					a.hgPlayerSwitchSeason(sn, false)
+				})
+				if len(hp.episodes) > 0 {
+					lineW := hp.pickCols*(hgEpisodeCellW+hgEpisodeGap) - hgEpisodeGap
+					ui.Box(c.Key("hg-season-episode-divider")).Width(float32(lineW)).Height(1).AlignSelf(ui.Center).Background(pal.hairline)
 				}
-			})
-		}
-
-		// Grouped episode tabs
-		if len(hp.episodes) > hgEpisodeGroupSize {
-			groups := (len(hp.episodes) + hgEpisodeGroupSize - 1) / hgEpisodeGroupSize
-			if hp.epGroup < 0 || hp.epGroup >= groups {
-				hp.epGroup = hp.epIdx / hgEpisodeGroupSize
 			}
-			ui.ScrollHorizontal(c.Key("hg-drawer-groups")).Height(34+barGutter).Padding(6, 14, barGutter, 14).Gap(6).AlignItems(ui.Center).Children(func() {
-				for g := range groups {
-					start := g * hgEpisodeGroupSize
-					end := min(len(hp.episodes), start+hgEpisodeGroupSize)
-					lo := hp.episodeNumber(start)
-					hi := hp.episodeNumber(end - 1)
-					label := fmt.Sprintf("%d-%d", lo, hi)
-					if a.hgPill(c, fmt.Sprintf("pepg:%d", g), label, hp.epGroup == g) {
-						hp.epGroup = g
-					}
-				}
-			})
-		}
 
-		// Episode grid
-		ui.Scroll(c.Key("hg-drawer-scroll")).Grow(1).Padding(10, hgDrawerPadX, 16, hgDrawerPadX).Children(func() {
+			// Keep the season buttons, episode groups and grid in the same vertical scroll area.
+			if len(hp.episodes) > hgEpisodeGroupSize {
+				groups := (len(hp.episodes) + hgEpisodeGroupSize - 1) / hgEpisodeGroupSize
+				if hp.epGroup < 0 || hp.epGroup >= groups {
+					hp.epGroup = hp.epIdx / hgEpisodeGroupSize
+				}
+				ui.ScrollHorizontal(c.Key("hg-drawer-groups")).Height(34+barGutter).Padding(6, 0, barGutter, 0).Gap(6).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+					for g := range groups {
+						start := g * hgEpisodeGroupSize
+						end := min(len(hp.episodes), start+hgEpisodeGroupSize)
+						lo := hp.episodeNumber(start)
+						hi := hp.episodeNumber(end - 1)
+						label := fmt.Sprintf("%d-%d", lo, hi)
+						if a.hgPill(c, fmt.Sprintf("pepg:%d", g), label, hp.epGroup == g) {
+							hp.epGroup = g
+						}
+					}
+				})
+			}
+
 			if len(hp.episodes) == 0 {
 				switch {
 				case hp.series.IsUpcoming():
@@ -2679,19 +2679,14 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 			start := hp.epGroup * hgEpisodeGroupSize
 			end := min(len(hp.episodes), start+hgEpisodeGroupSize)
 			picking := hp.pickingEpisodes()
-			grid := ui.Row(c.Key(fmt.Sprintf("hg-drawer-grid:%d", hp.epGroup))).Wrap().Gap(hgEpisodeGap)
-			if w := grid.Bounds().W; w > 0 {
-				hp.pickCols = max(1, int((w+hgEpisodeGap)/(hgEpisodeCellW+hgEpisodeGap)))
-			}
+			grid := ui.Row(c.Key(fmt.Sprintf("hg-drawer-grid:%d", hp.epGroup))).FillWidth().Wrap().Gap(hgEpisodeGap).Justify(ui.Center)
 			grid.Children(func() {
 				for i := start; i < end; i++ {
 					ep := hp.episodes[i]
 					num := hp.episodeNumber(i)
 					active := i == hp.epIdx
 					watched := !active && hasHist && ((ep.ID != "" && histEntry.Positions[ep.ID] > 0) || (ep.ID != "" && histEntry.EpisodeID == ep.ID))
-					epLabel := fmt.Sprintf("%d", num)
-					eb := ui.ButtonBase(c.Key(fmt.Sprintf("dep:%s:%d", ep.ID, i))).Width(hgEpisodeCellW).Height(36).Radius(8).
-						Center().FocusRing(false).Label(tl(fmt.Sprintf("第%d集", num)))
+					eb := hgEpisodeCell(c, fmt.Sprintf("dep:%s:%d", ep.ID, i), fmt.Sprintf("第%d集", num), strconv.Itoa(num), active, watched)
 					if picking && i == hp.pick {
 						eb.Shadow(0, 0, 0, 2.5, pal.strong).AccessSelected(true) // a ring around it, whatever its fill
 						if hp.pickMoved {
@@ -2699,31 +2694,33 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 							hp.pickMoved = false
 						}
 					}
-					switch {
-					case active:
-						eb.Background(pal.accent)
-					case watched:
-						eb.Background(pal.accent.Alpha(0.12)).Border(1, pal.accent.Alpha(0.35))
-					case eb.Hovered():
-						eb.Background(pal.hover).Border(1, pal.cardHoverBd)
-					default:
-						eb.Background(pal.pillBg).Border(1, pal.hairline)
-					}
-					eb.Children(func() {
-						tc := pal.text
-						if active {
-							tc = white
-						} else if watched {
-							tc = pal.accent
-						}
-						ui.Text(c, tl(epLabel)).FontSize(13).FontWeight(onOff(active || watched, 700, 500)).TextColor(tc).SingleLine()
-					})
 					if eb.Clicked() {
 						a.hgPlayEpisode(i)
 					}
 				}
 			})
 		})
+	})
+}
+
+// hgEpisodeCell styles the numbered tiles in the episode and season grids.
+func hgEpisodeCell(c *ui.Context, key, label, text string, active, watched bool) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Width(hgEpisodeCellW).Height(36).Radius(8).Center().FocusRing(false).Label(tl(label))
+	tc := pal.text
+	switch {
+	case active:
+		b.Background(pal.accent)
+		tc = white
+	case watched:
+		b.Background(pal.accent.Alpha(0.12)).Border(1, pal.accent.Alpha(0.35))
+		tc = pal.accent
+	case b.Hovered():
+		b.Background(pal.hover).Border(1, pal.cardHoverBd)
+	default:
+		b.Background(pal.pillBg).Border(1, pal.hairline)
+	}
+	return b.Children(func() {
+		ui.Text(c, tl(text)).MaxWidth(hgEpisodeCellW - 4).FontSize(13).FontWeight(onOff(active || watched, 700, 500)).TextColor(tc).SingleLine()
 	})
 }
 

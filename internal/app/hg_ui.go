@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -88,30 +89,29 @@ func (a *app) hgInitErrorView(c *ui.Context, h *hgApp) {
 	})
 }
 
-// hgDock mirrors MyDouyin's floating glass left dock with 5 Hongguo roots.
+// hgDock lists Hongguo's destinations in the left sidebar.
 func (a *app) hgDock(c *ui.Context, h *hgApp, winH float32) {
 	type hgDockItem struct {
-		key   string
-		icon  *ui.SVG
-		label string
-		root  hgRootKind
+		key  string
+		icon *ui.SVG
+		root hgRootKind
 	}
 	items := []hgDockItem{
-		{key: "orbit", icon: iconOrbit, label: "引力场", root: hgRootOrbit},
-		{key: "feed", icon: iconShuffle, label: "刷剧", root: hgRootFeed},
-		{key: "discover", icon: iconCompass, label: "发现", root: hgRootDiscover},
-		{key: "rank", icon: iconTrend, label: "榜单", root: hgRootRank},
-		{key: "filter", icon: iconGrid, label: "分类", root: hgRootFilter},
-		{key: "new", icon: iconSpark, label: "上新", root: hgRootNew},
-		{key: "track", icon: iconDrama, label: "追剧", root: hgRootTrack},
+		{key: "orbit", icon: iconOrbit, root: hgRootOrbit},
+		{key: "feed", icon: iconShuffle, root: hgRootFeed},
+		{key: "discover", icon: iconCompass, root: hgRootDiscover},
+		{key: "rank", icon: iconTrend, root: hgRootRank},
+		{key: "filter", icon: iconGrid, root: hgRootFilter},
+		{key: "new", icon: iconSpark, root: hgRootNew},
+		{key: "track", icon: iconDrama, root: hgRootTrack},
 	}
 
-	dock, look := a.dockFrame(c, "hg-dock", winH, len(items)+2, 1) // 历史, 下载列表 and their divider
+	dock, look := a.dockFrame(c, "hg-dock", winH, len(items)+2, 1) // 历史, 下载 and their divider
 	dock.Children(func() {
 		if dockRow(c, "hg-dock:hist", iconHistory, "历史", a.hubUI.open, pal.strong, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "hg-dock:downloads", iconDownload, "下载列表", a.dl.open, pal.strong, look, "") { // #315
+		if dockRow(c, "hg-dock:downloads", iconDownload, "下载", a.dl.open, pal.strong, look, "") { // #315
 			a.dl.open = true
 		}
 		ui.Box(c.Key("hg-div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)
@@ -122,7 +122,7 @@ func (a *app) hgDock(c *ui.Context, h *hgApp, winH float32) {
 					dot = fmt.Sprintf("%d 部预约已上线", n)
 				}
 			}
-			if dockRow(c, "hg-dock:"+it.key, it.icon, it.label, h.root == it.root, pal.strong, look, dot) {
+			if dockRow(c, "hg-dock:"+it.key, it.icon, it.root.title(), h.root == it.root, pal.strong, look, dot) {
 				a.hgSelectRoot(it.root)
 			}
 		}
@@ -365,19 +365,46 @@ func hgEmptyEpisodesNotice(s hg.Series, multiSeason bool) string {
 	return "暂无可播放剧集"
 }
 
-func (a *app) hgSeasonPill(c *ui.Context, key, label string, active, upcoming bool) bool {
-	if !upcoming || active {
-		return a.hgPill(c, key, label, active)
+const hgSeasonGroupSize = 10
+
+type hgSeasonPickerState struct {
+	seriesID    string
+	activeGroup int
+	group       int
+}
+
+func (a *app) hgSeasonPicker(c *ui.Context, key string, seasons []hg.Season, seriesID string, state *hgSeasonPickerState, selectSeason func(hg.Season)) {
+	groupCount := (len(seasons) + hgSeasonGroupSize - 1) / hgSeasonGroupSize
+	activeGroup := max(0, slices.IndexFunc(seasons, func(sn hg.Season) bool {
+		return sn.SeriesID == seriesID
+	})) / hgSeasonGroupSize
+	if state.seriesID != seriesID || state.activeGroup != activeGroup || state.group >= groupCount {
+		*state = hgSeasonPickerState{seriesID: seriesID, activeGroup: activeGroup, group: activeGroup}
 	}
-	b := ui.ButtonBase(c.Key(key)).Height(28).PaddingX(12).Radius(14).Center().FocusRing(false).Label(tl(label))
-	bg, tc := pal.well, pal.faint
-	if b.Hovered() {
-		bg, tc = pal.tabHoverBg, pal.muted
+	if groupCount > 1 {
+		ui.Row(c.Key(key + "-groups")).FillWidth().Wrap().Gap(6).Justify(ui.Center).Children(func() {
+			for group := range groupCount {
+				start := group * hgSeasonGroupSize
+				end := min(start+hgSeasonGroupSize, len(seasons))
+				label := fmt.Sprintf("%d-%d季", start+1, end)
+				if a.hgPill(c, fmt.Sprintf("%s-group:%d", key, group), label, group == state.group) {
+					state.group = group
+				}
+			}
+		})
 	}
-	b.Background(bg).Border(1, pal.hairline).Children(func() {
-		ui.Text(c, tl(label)).FontSize(12.5).FontWeight(500).TextColor(tc).SingleLine()
+	start := state.group * hgSeasonGroupSize
+	end := min(start+hgSeasonGroupSize, len(seasons))
+	ui.Row(c.Key(key)).FillWidth().Wrap().Gap(hgEpisodeGap).Justify(ui.Center).Children(func() {
+		for i := start; i < end; i++ {
+			sn := seasons[i]
+			label := a.hgSeasonLabel(sn, i)
+			cell := hgEpisodeCell(c, fmt.Sprintf("%s-season:%s:%d", key, sn.SeriesID, i), label, hgSeasonBaseLabel(sn, i), sn.SeriesID == seriesID, false)
+			if cell.Tooltip(tl(label)).Clicked() {
+				selectSeason(sn)
+			}
+		}
 	})
-	return b.Clicked()
 }
 
 func (a *app) hgErrorBanner(c *ui.Context, key string, info hg.ErrorInfo, onRetry func()) {
@@ -1106,18 +1133,11 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 			})
 		})
 
-		// Multi-season strip
 		if len(p.seasons) > 1 {
 			ui.Column(c.Key("hg-seasons")).Gap(10).Children(func() {
 				ui.Text(c, tl("系列季数")).FontSize(15).FontWeight(700).TextColor(pal.strong)
-				ui.ScrollHorizontal(c.Key("hg-seasons-row")).Height(34+barGutter).Padding(0, 0, barGutter, 0).Gap(8).AlignItems(ui.Center).Children(func() {
-					for i, sn := range p.seasons {
-						label := a.hgSeasonLabel(sn, i)
-						on := sn.SeriesID == p.seriesID
-						if a.hgSeasonPill(c, fmt.Sprintf("season:%s:%d", sn.SeriesID, i), label, on, sn.IsUpcoming()) {
-							a.hgSwitchSeason(p, sn)
-						}
-					}
+				a.hgSeasonPicker(c, "hg-seasons-row", p.seasons, p.seriesID, &p.seasonPicker, func(sn hg.Season) {
+					a.hgSwitchSeason(p, sn)
 				})
 			})
 		}
@@ -1148,7 +1168,7 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 					p.epGroup = 0
 				}
 				if groups > 1 {
-					ui.ScrollHorizontal(c.Key("hg-ep-groups")).Height(32+barGutter).Padding(0, 0, barGutter, 0).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.ScrollHorizontal(c.Key("hg-ep-groups")).Height(32+barGutter).Padding(0, 0, barGutter, 0).Gap(8).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 						for g := range groups {
 							start := g * hgEpisodeGroupSize
 							end := min(len(p.episodes), start+hgEpisodeGroupSize)
@@ -1170,7 +1190,7 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 
 				start := p.epGroup * hgEpisodeGroupSize
 				end := min(len(p.episodes), start+hgEpisodeGroupSize)
-				ui.Row(c.Key(fmt.Sprintf("hg-ep-grid:%d", p.epGroup))).Wrap().Gap(8).Children(func() {
+				ui.Row(c.Key(fmt.Sprintf("hg-ep-grid:%d", p.epGroup))).FillWidth().Wrap().Gap(8).Justify(ui.Center).Children(func() {
 					for i := start; i < end; i++ {
 						ep := p.episodes[i]
 						num := ep.Index

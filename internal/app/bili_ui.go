@@ -32,8 +32,9 @@ func biliPageInset(winW float32) float32 {
 // capping only on super-ultrawide screens.
 func biliFeedInset(winW float32) float32 {
 	avail := winW - contentLeft
-	if avail > biliFeedMaxW+48 {
-		return (avail - biliFeedMaxW) / 2
+	maxW := biliFeedMaxW + (floatingDockContentLeft - contentLeft)
+	if avail > maxW+48 {
+		return (avail - maxW) / 2
 	}
 	return 20
 }

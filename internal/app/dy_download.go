@@ -162,7 +162,7 @@ func (a *app) save(s *slot) {
 	}
 	platform := onOff(a.isTikTok(), platformTikTok, platformDouyin)
 	if j := a.dl.find(platform, s.v.ID); j != nil && (j.cancel != nil || j.queued) {
-		a.toast = "已在下载列表中"
+		a.toast = "已在下载队列中"
 		return
 	}
 	dst, err := downloadDst(platform, s.v)
@@ -182,7 +182,7 @@ func (a *app) downloadKey(s *slot) {
 	case s.v.Live != nil:
 		a.indicate("直播不能下载", "")
 	case s.saved == "保存中…":
-		a.toast = "已在下载列表中"
+		a.toast = "已在下载队列中"
 	case !canSave(s):
 		a.indicate("视频还没加载好", "")
 	default:
@@ -444,9 +444,9 @@ func (a *app) downloadsDialog(c *ui.Context) {
 	w, h := c.Size()
 	ui.DialogBase(c.Key("dy-downloads"), &d.open, func(back, panel ui.Element) {
 		back.Background(ui.RGBA(0, 0, 0, 0.5))
-		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载列表"))
+		panel.Width(min(660, w-32)).Height(min(540, h-32)).Radius(16).Padding(20).Gap(10).Background(pal.popover).Label(tl("下载"))
 		ui.Row(c.Key("dy-downloads-head")).AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, tl("下载列表")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("下载")).FontSize(17).FontWeight(700).TextColor(pal.strong).Grow(1)
 			active := func(j *dyDownloadJob) bool { return j.cancel != nil || j.queued }
 			if (d.batch != nil || slices.ContainsFunc(d.jobs, active)) && ui.Button(c.Key("dy-downloads-stop"), tl("全部取消")).Clicked() {
 				a.stopBatch("")

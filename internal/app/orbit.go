@@ -381,20 +381,22 @@ func (a *app) playFromOrbit(src *page, idx int) {
 }
 
 const (
-	dockLeft       = float32(16)
-	dockCollapsedW = float32(58)
-	dockExpandedW  = float32(124)
-	dockEmbeddedW  = float32(80)
-	dockRowH       = float32(42) // a dock entry, its name beside the icon
-	dockStackedH   = float32(52) // a dock entry with its name under the icon (#151)
-	// The embedded Windows dock also fits inside this content gutter.
-	contentLeft = dockLeft + dockCollapsedW + 14
+	dockLeft                = float32(16)
+	dockCollapsedW          = float32(58)
+	dockExpandedW           = float32(124)
+	dockEmbeddedW           = float32(64)
+	dockEmbeddedPad         = float32(7)
+	dockRowH                = float32(42) // a dock entry, its name beside the icon
+	dockStackedH            = float32(52) // a dock entry with its name under the icon (#151)
+	floatingDockContentLeft = dockLeft + dockCollapsedW + 14
 	// dockAwayLeft is where it starts while the dock is away (pageLeft), and
 	// dockEdgeW the strip along the window's left edge that brings it back.
 	dockAwayLeft = float32(16)
 	dockEdgeW    = float32(10)
 	embeddedDock = runtime.GOOS == "windows"
 )
+
+var contentLeft = onOff(embeddedDock, dockEmbeddedW+8, floatingDockContentLeft)
 
 // dockAway reports whether 播放时隐藏侧栏 has the dock out of the way: a
 // video plays, and the page takes the room the dock had (#331).
@@ -404,9 +406,8 @@ func (a *app) dockAway() bool { return a.dockAwayWhilePlaying && a.showsPlayer()
 // near the window's edge while the dock is away.
 func (a *app) pageLeft() float32 { return onOff(a.dockAway(), dockAwayLeft, contentLeft) }
 
-// orbitFrame is the area 引力场's covers are drawn for: the window's at its
-// usual size, less the dock at rest on the left and as much on the right. A
-// larger or smaller area scales it.
+// orbitFrame is the area the orbit covers are designed for. Keep its
+// original side gutters so the posters clear the top bar in short windows.
 const orbitFrameW, orbitFrameH = 1080, 820
 
 // orbitScatter is the covers around the search field, in orbitFrame: of
@@ -425,7 +426,7 @@ var orbitScatter = [orbitRing]orbitCardRect{
 
 // orbitScale is how much orbitFrame grows or shrinks to fit a window w by h.
 func orbitScale(w, h float32) float32 {
-	return min(max(min((w-2*contentLeft)/orbitFrameW, h/orbitFrameH), 0.6), 1.3)
+	return min(max(min((w-2*floatingDockContentLeft)/orbitFrameW, h/orbitFrameH), 0.6), 1.3)
 }
 
 // orbitHubRect returns the centered search hub rectangle that surrounding cards
@@ -1135,7 +1136,7 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 		look.width = dockEmbeddedW
 		peekW = dockEmbeddedW
 		dock = ui.Scroll(c.Key(key)).Absolute().Left(0).Top(topBarHeight).Bottom(0).
-			Padding(8, 10).Gap(4).AlignItems(ui.Stretch).Background(pal.bg).
+			Padding(8, dockEmbeddedPad).Gap(4).AlignItems(ui.Stretch).Background(pal.bg).
 			InsetShadow(-1, 0, 0, 0, pal.hairline).ScrollbarInsets(4, 1, 4, 0).ZIndex(35)
 	} else {
 		estH := 16 + float32(rows)*(onOff(look.stacked, dockStackedH, dockRowH)+5) + float32(divs)*9
@@ -1199,7 +1200,7 @@ func dockRow(c *ui.Context, key string, icon *ui.SVG, label string, on bool, act
 				size = min(size, onOff(len(w) > 10, float32(7.5), onOff(len(w) > 8, float32(8.5), size)))
 			}
 			ui.Text(c, tl(label)).FontSize(size).LineHeight(1.05).FontWeight(onOff(on, 600, 500)).TextColor(color).
-				MaxLines(2).TextAlign(ui.Center).MaxWidth(look.width - 12)
+				MaxLines(2).TextAlign(ui.Center).MaxWidth(look.width - onOff(embeddedDock, 2*dockEmbeddedPad, 12))
 		case look.stacked:
 			ui.Text(c, tl(label)).FontSize(11).FontWeight(onOff(on, 600, 500)).TextColor(color).SingleLine()
 		case look.labelAlpha > 0.01:
@@ -1265,7 +1266,7 @@ func (a *app) dock(c *ui.Context, h float32) {
 		}
 	}
 
-	rows, divs := 2, 1 // 历史, 下载列表 and their divider
+	rows, divs := 2, 1 // 历史, 下载 and their divider
 	for _, it := range items {
 		if it.div {
 			divs++
@@ -1279,7 +1280,7 @@ func (a *app) dock(c *ui.Context, h float32) {
 		if dockRow(c, "dock:hist", iconHistory, "历史", a.hubUI.open, pal.strong, look, "") {
 			a.openHubHistory()
 		}
-		if dockRow(c, "dock:downloads", iconDownload, onOff(embeddedDock, "下载", "下载列表"), a.dl.open, pal.strong, look, "") {
+		if dockRow(c, "dock:downloads", iconDownload, "下载", a.dl.open, pal.strong, look, "") {
 			a.dl.open = true
 		}
 		ui.Box(c.Key("div-hist")).Height(1).Margin(2, 10).Background(pal.hairline)

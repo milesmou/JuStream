@@ -55,7 +55,7 @@ func TestDownloadKeyCancelRestartRetry(t *testing.T) {
 		t.Fatalf("pressed again: %d jobs, %d downloads, saved %q", len(a.dl.jobs), slow.Load(), s.saved)
 	}
 
-	if err := tt.Click(onOff(embeddedDock, "下载", "下载列表")); err != nil {
+	if err := tt.Click("下载"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

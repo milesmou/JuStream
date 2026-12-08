@@ -43,12 +43,12 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if _, ok := tt.Find("切换到 MyTikTok"); ok {
+	if _, ok := tt.Find("切换到 TikTok"); ok {
 		t.Fatal("removed mode still appears in the mode menu")
 	}
 	a.applyMode(modeTikTok)
 	tt.Frame()
-	if a.mode != modeTikTok || !a.isTikTok() || a.windowTitle() != "MyTikTok" {
+	if a.mode != modeTikTok || !a.isTikTok() || a.windowTitle() != "TikTok" {
 		t.Fatalf("internal transition did not enter MyTikTok: mode=%v title=%q", a.mode, a.windowTitle())
 	}
 	if a.cur() != a.ttFeed {

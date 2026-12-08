@@ -397,7 +397,7 @@ func TestYTModeSwitchLazyInitAndPersistence(t *testing.T) {
 	waitYTPost(t, a, tt, func() bool {
 		return a.yt != nil && a.yt.home.loaded && len(a.yt.home.items) == 1
 	})
-	if a.mode != modeYouTube || a.windowTitle() != "MyYouTube" || a.brandLogo() != youtubeLogo {
+	if a.mode != modeYouTube || a.windowTitle() != "YouTube" || a.brandLogo() != youtubeLogo {
 		t.Fatalf("mode=%v title=%q logo=%v", a.mode, a.windowTitle(), a.brandLogo())
 	}
 	if p := paletteFor(true, modeYouTube); p.accent != youtubeAccent {
@@ -1529,7 +1529,7 @@ func TestYTDownloadOptionsAndResumeFromList(t *testing.T) {
 		return os.Rename(dst+".part", dst)
 	}
 	tt2.Frame()
-	click(tt2, "下载列表")
+	click(tt2, "下载")
 	click(tt2, "继续下载")
 	waitYTPost(t, a2, tt2, func() bool { return tt2.HasText("已完成") })
 	if _, err := os.Stat(filepath.Join(dir, "YouTube-频道-"+videoID+"-720p.jpg")); err != nil {
