@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo"
 )
 
-// tray.png is logo.png at 32 pixels, the size a tray icon is drawn at.
+// tray.png is the JuStream app icon at the 32-pixel tray size.
 //
 //go:embed tray.png
 var trayPNG []byte
