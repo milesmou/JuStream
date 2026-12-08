@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -260,8 +261,12 @@ func TestSettingsBackupThroughWebDAV(t *testing.T) {
 	if err := from.saveWebDAV(); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := os.Stat(webdavFile(from.settingsFile)); err != nil || st.Mode().Perm() != 0o600 {
-		t.Fatalf("webdav.json: %v, mode %v", err, st.Mode())
+	st, err := os.Stat(webdavFile(from.settingsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Fatalf("webdav.json mode %v, want 0600", st.Mode())
 	}
 	d := davClient{cfg: from.backup.dav, http: srv.Client()}
 	if _, err := d.download(ctx); err == nil || !strings.Contains(err.Error(), "云端还没有备份") {
