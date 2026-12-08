@@ -55,11 +55,7 @@ internal fun downloadStep(update: TvUpdate, d: TvDownload): UpdateUi = when (d.s
 /** Release notes are the desktop's Markdown: drop the emphasis marks a TV shows as text. */
 internal fun plainNotes(notes: String): String = notes.replace("**", "").replace("`", "").trim()
 
-/** 0.2.91 · 标准版 · arm64-v8a */
-fun appVersionLine(): String {
-    val variant = if (BuildConfig.APPLICATION_ID.endsWith(".legacy")) "API 22 兼容版" else "标准版"
-    return listOfNotNull(BuildConfig.VERSION_NAME.substringBefore('-'), variant, Build.SUPPORTED_ABIS.firstOrNull()).joinToString(" · ")
-}
+fun appVersionLine(): String = BuildConfig.VERSION_NAME.substringBefore('-')
 
 /** Hands a checked APK to the system installer, which installs it over this app, keeping its data. */
 object ApkInstall {
