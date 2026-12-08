@@ -219,7 +219,7 @@ private fun ContentPane(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ overlays
 
-private val modePickerOrder = listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.TVBOX, Mode.DOUYIN)
+private val modePickerOrder = listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.TVBOX, Mode.DOUYIN, Mode.LIVE)
 
 @Composable
 private fun ModePickerOverlay(vm: AppViewModel) {

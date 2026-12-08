@@ -19,10 +19,14 @@ const (
 	ModeYouTube Mode = "youtube"
 	ModeDouyin  Mode = "douyin"
 	ModeTikTok  Mode = "tiktok"
+	ModeLive    Mode = "live"
 )
 
+// AllModes is every mode, in the order the TV shows them.
+var AllModes = []Mode{ModeTVBox, ModeBili, ModeHongguo, ModeRenren, ModeDouyin, ModeLive}
+
 // modes is every mode, in the order the TV shows them.
-var modes = []Mode{ModeTVBox, ModeBili, ModeHongguo, ModeRenren, ModeDouyin}
+var modes = AllModes
 
 func parseMode(s string) (Mode, bool) {
 	for _, m := range modes {

@@ -24,7 +24,9 @@ import (
 
 func startCore(t *testing.T, cfg Config) *Core {
 	t.Helper()
-	c, err := Start(t.TempDir(), t.TempDir(), cfg)
+	dataDir := t.TempDir()
+	t.Setenv("APPDATA", dataDir) // os.UserConfigDir uses APPDATA on Windows.
+	c, err := Start(dataDir, t.TempDir(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +111,7 @@ func TestAPIRequiresTheTokenAndAnswersTheEnvelope(t *testing.T) {
 	}
 	var ms struct{ Modes []ModeInfo }
 	call(t, c, "GET", "/api/v1/modes", nil, &ms)
-	if len(ms.Modes) != 5 || ms.Modes[0].ID != ModeTVBox || ms.Modes[0].AccentColor != "#0EA5E9" {
+	if len(ms.Modes) != 6 || ms.Modes[0].ID != ModeTVBox || ms.Modes[0].AccentColor != "#0EA5E9" || ms.Modes[5].ID != ModeLive {
 		t.Fatalf("modes = %+v", ms.Modes)
 	}
 	for _, mode := range []string{"nope", "youtube", "tiktok"} {

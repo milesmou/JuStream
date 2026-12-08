@@ -14,9 +14,7 @@ import (
 // Turning on 客厅伴侣服务 serves a TV that pairs by the code shown: it gets
 // this machine's sign-ins, and the setting is saved.
 func TestCompanionServiceServesAPairedTV(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home)
+	useConfigHome(t)
 	root, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)

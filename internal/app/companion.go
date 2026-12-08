@@ -122,6 +122,7 @@ func (a *app) companionHandlers() companion.Handlers {
 var companionFiles = map[string][]string{
 	companion.PartConfig: {
 		"Douyin/settings.json",
+		"Douyin/live-follows.json",
 		"Douyin/tvbox/tvbox-state.json",
 		"Douyin/tvbox/tvbox-favorites.json",
 		"Douyin/tvbox/tvbox-history.json",
@@ -132,6 +133,8 @@ var companionFiles = map[string][]string{
 		"Douyin/renren-session.json",
 		"Douyin/hongguo-session.json",
 		"Douyin/hongguo-device.json",
+		"Douyin/huya-cookies.json",
+		"Douyin/douyu-cookies.json",
 		"Douyin/cookies.json",
 	},
 }

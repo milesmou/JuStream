@@ -460,6 +460,7 @@ func TestBrandLogoPerMode(t *testing.T) {
 		{modeRenren, renrenLogo},
 		{modeTVBox, tvboxLogo},
 		{modeFanqie, fanqieLogo},
+		{modeLive, liveLogo},
 	}
 	seen := make(map[*ui.Bitmap]appMode, len(cases))
 	for _, tc := range cases {
@@ -489,6 +490,7 @@ func TestModeLogosTransparentCorners(t *testing.T) {
 		{"renren_logo.png", renrenLogoPNG},
 		{"tvbox_logo.png", tvboxLogoPNG},
 		{"fanqie_logo.png", fanqieLogoPNG},
+		{"live_logo.png", liveLogoPNG},
 	}
 	for _, asset := range assets {
 		img, err := png.Decode(bytes.NewReader(asset.raw))
@@ -544,15 +546,16 @@ func TestCycleModeKey(t *testing.T) {
 		tt.Frame()
 		got = append(got, a.mode)
 	}
-	if want := []appMode{modeFanqie, modeHongguo, modeBili, modeRenren, modeTVBox, modeDouyin}; !slices.Equal(got, want) {
+	if want := []appMode{modeFanqie, modeLive, modeHongguo, modeBili, modeRenren, modeTVBox, modeDouyin}; !slices.Equal(got, want) {
 		t.Fatalf("M went %v, want %v", got, want)
 	}
 
 	a.cycleMode() // from Douyin to Fanqie
+	a.cycleMode() // from Fanqie to Live
 	a.split.on, a.split.side = true, modeHongguo
 	a.cycleMode()
 	if a.mode != modeBili {
-		t.Fatalf("with 红果 beside, from 番茄 to %v; want B站", a.mode)
+		t.Fatalf("with 红果 beside, from 聚合直播 to %v; want B站", a.mode)
 	}
 }
 
@@ -564,16 +567,16 @@ func TestModeLayoutSettings(t *testing.T) {
 		t.Fatalf("a first launch saves order %q hidden %q", s.ModeOrder, s.HiddenModes)
 	}
 	a := settingsApp(t, `{"modeOrder":["youtube","bilibili","bogus","youtube"],
-		"hiddenModes":["douyin","hongguo","tiktok","bilibili","youtube","renren","tvbox","fanqie"]}`)
-	if got, want := a.modes.ordered(), []appMode{modeBili, modeHongguo, modeRenren, modeTVBox, modeDouyin, modeFanqie}; !slices.Equal(got, want) {
+		"hiddenModes":["douyin","hongguo","tiktok","bilibili","youtube","renren","tvbox","fanqie","live"]}`)
+	if got, want := a.modes.ordered(), []appMode{modeBili, modeHongguo, modeRenren, modeTVBox, modeDouyin, modeFanqie, modeLive}; !slices.Equal(got, want) {
 		t.Fatalf("order %v, want %v", got, want)
 	}
 	if got := a.modes.shown(); !slices.Equal(got, []appMode{modeBili}) {
 		t.Fatalf("with every mode hidden the lists show %v, want the first", got)
 	}
 	s := a.current()
-	if !slices.Equal(s.ModeOrder, []string{"bilibili", "hongguo", "renren", "tvbox", "douyin", "fanqie"}) ||
-		!slices.Equal(s.HiddenModes, []string{"hongguo", "renren", "tvbox", "douyin", "fanqie"}) {
+	if !slices.Equal(s.ModeOrder, []string{"bilibili", "hongguo", "renren", "tvbox", "douyin", "fanqie", "live"}) ||
+		!slices.Equal(s.HiddenModes, []string{"hongguo", "renren", "tvbox", "douyin", "fanqie", "live"}) {
 		t.Fatalf("saved order %q hidden %q", s.ModeOrder, s.HiddenModes)
 	}
 
@@ -603,7 +606,7 @@ func TestModeLayoutSettings(t *testing.T) {
 func TestModeListsFollowLayout(t *testing.T) {
 	a, tt := allModesApp(t)
 	a.modes.move(modeHongguo, 4)
-	for _, m := range []appMode{modeBili, modeRenren, modeTVBox, modeFanqie} {
+	for _, m := range []appMode{modeBili, modeRenren, modeTVBox, modeFanqie, modeLive} {
 		a.modes.hide(m, true)
 	}
 	if err := tt.Click("切换模式"); err != nil {
@@ -635,7 +638,7 @@ func TestModeSettingsPage(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	tt := newTester(a)
 	a.modes.move(modeHongguo, 1)
-	for _, m := range []appMode{modeBili, modeRenren, modeTVBox, modeFanqie} {
+	for _, m := range []appMode{modeBili, modeRenren, modeTVBox, modeFanqie, modeLive} {
 		a.modes.hide(m, true)
 	}
 	a.openSettings(settingsChannels)
