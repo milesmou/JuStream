@@ -276,14 +276,14 @@ func contractFixtures() map[string]any {
 			Latest:  "0.2.91",
 			Newer:   true,
 			Notes:   "- 修复九宫格输入",
-			Asset:   "mydouyin-tv-0.2.91-arm64-v8a.apk",
+			Asset:   "justream-tv-0.2.91-arm64-v8a.apk",
 		},
 		"tvDownload": TVDownload{
 			State: "ready",
-			Asset: "mydouyin-tv-0.2.91-arm64-v8a.apk",
+			Asset: "justream-tv-0.2.91-arm64-v8a.apk",
 			Done:  18145861,
 			Total: 18145861,
-			Path:  "/data/user/0/dev.margbug.mydouyin.tv/cache/core/update/1/mydouyin-tv-0.2.91-arm64-v8a.apk",
+			Path:  "/data/user/0/com.tv.justream/cache/core/update/1/justream-tv-0.2.91-arm64-v8a.apk",
 			Error: "",
 		},
 		"suggestResponse": map[string]any{
