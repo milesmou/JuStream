@@ -3,5 +3,8 @@ build/
 local.properties
 .kotlin/
 .apk-version-code*
+keystore.properties
+*.jks
+*.keystore
 # Go core .so files are produced by scripts/build-android-tv-core.sh
 app/src/main/jniLibs/
