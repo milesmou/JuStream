@@ -12,19 +12,20 @@ import (
 type Mode string
 
 const (
-	ModeTVBox   Mode = "tvbox"
-	ModeBili    Mode = "bili"
-	ModeHongguo Mode = "hongguo"
-	ModeRenren  Mode = "renren"
-	ModeYouTube Mode = "youtube"
-	ModeDouyin  Mode = "douyin"
-	ModeTikTok  Mode = "tiktok"
-	ModeLive    Mode = "live"
-	ModeFanqie  Mode = "fanqie"
+	ModeTVBox    Mode = "tvbox"
+	ModeBili     Mode = "bili"
+	ModeHongguo  Mode = "hongguo"
+	ModeRenren   Mode = "renren"
+	ModeYouTube  Mode = "youtube"
+	ModeDouyin   Mode = "douyin"
+	ModeTikTok   Mode = "tiktok"
+	ModeLive     Mode = "live"
+	ModeFanqie   Mode = "fanqie"
+	ModeXimalaya Mode = "ximalaya"
 )
 
 // AllModes is every mode, in the order the TV shows them.
-var AllModes = []Mode{ModeTVBox, ModeBili, ModeHongguo, ModeRenren, ModeDouyin, ModeLive, ModeFanqie}
+var AllModes = []Mode{ModeTVBox, ModeBili, ModeHongguo, ModeRenren, ModeDouyin, ModeLive, ModeFanqie, ModeXimalaya}
 
 // modes is every mode, in the order the TV shows them.
 var modes = AllModes

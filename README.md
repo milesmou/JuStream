@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.98-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.99-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.2.98`（commit [`4513790`](https://github.com/margbug01/MyDouyin/commit/451379092e9b8b88cf9705cbbc227730e21247ea)，2026-12-08，选择性合入）
+- **对齐基线版本**：`v0.2.99`（commit [`1d5433b`](https://github.com/margbug01/MyDouyin/commit/1d5433b579277538240d6c203fc7e99054d93863)，2026-12-09，选择性合入）
 
-- **最近同步**：合入上游 [v0.2.98](https://github.com/margbug01/MyDouyin/tree/v0.2.98) 的 Android TV 番茄小说阅读模式、推荐页右键进内容区与自动续载修复、以及桌面端聚合直播窗格播放栏、小窗与虎牙原生扫码登录。按 JuStream 频道顺序加入番茄小说，上游发布版本号、已下线频道入口和英文 README 不合入。
+- **最近同步**：合入上游 [v0.2.99](https://github.com/margbug01/MyDouyin/tree/v0.2.99) 的喜马拉雅模式（桌面端、Android TV 与 CLI）、桌面端 CLI 唤起与无焦点控播、Windows 后台 GPU 省电/抖音重开防卡死/MP4 拆轨断点续传/弹窗避让三键、抖音双击空格点赞与代理分块缓存加速、聚合直播 300% 音量增益、红果片尾排空/发现热度/漫剧推荐与上新筛选/TV 相关作品、B 站多账号借用大会员高清流/快捷键同步/播放列表、番茄自动阅读/云端进度双向同步/TV 账号登录与伴侣同步、MyTV MKV 多音轨与内嵌字幕及 Android TV 短视频舞台、双行模式切换与 5G 伴侣发现修复。按 JuStream 频道顺序追加喜马拉雅，上游 Windows ARM64 构建与发布配置、官网页面、发布版本号、已下线频道入口和英文 README 不合入。
 
 ## 本仓库改动记录
 
@@ -22,7 +22,7 @@
 - **更新检测源切换**：Windows 与 Android TV 从本仓库 GitHub Releases（`milesmou/JuStream`）检查并下载更新，依次尝试 `gh-proxy.com`、`ghproxy.net` 和 GitHub 直连。每条线路最多等待响应头 3 秒。
 - **内容模式**：Windows 与 Android TV 已下线 YouTube 和 TikTok，默认打开第一个频道（红果），旧的或已下线的启动模式设置会回退到首个可见频道。
 - **Windows 导航栏**：左侧导航嵌入页面，使用固定宽度的窄栏，图标下方显示菜单名称。「下载列表」统一简写为「下载」，红果的「引力场」入口改为「搜剧」，抖音的「引力场」入口改为「发现」。
-- **Windows 频道切换**：移除播放时由鼠标停在窗口左边缘触发的频道浮窗。主页模式菜单和频道设置统一使用短名，默认顺序为红果、B站、人人、TV、抖音、番茄、聚合直播。
+- **Windows 频道切换**：移除播放时由鼠标停在窗口左边缘触发的频道浮窗。主页模式菜单和频道设置统一使用短名，默认顺序为红果、B站、人人、TV、抖音、番茄、聚合直播、喜马拉雅。
 - **Windows 红果选季与选集**：选季每组最多 10 季，季按钮与集按钮样式一致。播放页的选季、选集列表居中排列，中间的横线与列表等宽。
-- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，以及方向键在模式卡片之间的移动。
+- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板按本仓库频道顺序展示。
 - **Android 版本**：包名为 `com.tv.justream`，版本名从 `0.1.0` 开始。Gradle 打包 APK 时从 `versionCode 1` 起逐包分配版本码，计数保存在本地 `tv/android/.apk-version-code`。发布打包应沿用同一个计数文件。

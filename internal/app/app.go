@@ -34,6 +34,7 @@ import (
 	"douyin/internal/rr"
 	"douyin/internal/tiktok"
 	"douyin/internal/tvbox"
+	"douyin/internal/xm"
 	"douyin/internal/yt"
 )
 
@@ -59,7 +60,11 @@ type slot struct {
 	stallReloadAt time.Time
 	seekTarget    time.Duration
 	seeking       bool
-	dmGen         int // counts seeks: bullet comments loaded before one are let go
+	seekAt        time.Time     // when a.seek last started, for buffering HUD (#392)
+	seekWait      bool          // waiting for playback to land and resume after seek
+	seekLanded    bool          // seek landed at target; waiting for position to advance
+	seekLandedAt  time.Duration // playback position when seek landed
+	dmGen         int           // counts seeks: bullet comments loaded before one are let go
 
 	danmaku   []dy.Danmaku  // the bullet comments loaded, in time order
 	dm        dmField       // where they fly
@@ -317,13 +322,17 @@ type app struct {
 	paused              bool
 	held                *slot // at most one paused video behind a grid or child page
 	preload             nextVideo
+	prewarm             connPrewarm
 	lastNav             time.Time
 	slide               *slide    // the step to the video shown, sliding in over the last, or nil
 	slides              int       // steps so far, each slide's own
 	swipeAt             time.Time // the last trackpad scroll of the swipe on the stage
 	picturePress        picturePress
 	pictureTap          pictureTap
+	spaceTap            spaceTap
+	pictureBounds       ui.Rect
 	likeHeart           likeHeart
+	likeHeartSeq        uint64
 	sheet               *sheet // the comments open beside the video, or nil
 	group               groupPreview
 	picViewer           picViewer
@@ -610,6 +619,7 @@ type app struct {
 	tv            *tvApp
 	fq            *fqApp
 	ml            *liveApp
+	xm            *xmApp
 	guestSigner   guestLiveSigner
 
 	// MyTikTok's state (platform.go, tt_web.go).
@@ -671,6 +681,8 @@ type app struct {
 	newLiveHub           func(livehub.Config) (*livehub.Hub, error)
 	newLiveService       func(livehub.Config, *livehub.Hub) liveService
 	openLiveStream       func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
+	newXMService         func(xm.Config) xm.Service
+	openXMAudio          func(ctx context.Context, rawURL string, opts media.StreamOptions) (xmAudioPlayer, error)
 	fqFontSize           int    // default 18 (13..32)
 	fqLineHeightPct      int    // default 175 (130..240 -> 1.30..2.40)
 	fqPageWidth          int    // default 760 (520..1200)
@@ -687,6 +699,7 @@ type app struct {
 	launchExternalPlayer func(p tvbox.ExternalPlayer, url, title string, headers map[string]string) error                     // defaults to tvbox.LaunchExternalPlayer
 	exposeStream         func(ctx context.Context, source string, opts media.StreamOptions, vod bool) (string, func(), error) // defaults to media.ExposeProxy
 	ext                  extPlayback                                                                                          // 外部播放器 for 红果 (ext_player.go)
+	cli                  cliState                                                                                             // CLI dispatch state (cli.go)
 
 	web       web  // the app's Douyin page, which logs in and writes (web.go)
 	signedIn  bool // WebKit holds a login
@@ -1439,6 +1452,8 @@ func (a *app) seek(s *slot, t time.Duration) {
 	}
 	s.lastAt = t // not a loop, which 连播 would take for the end
 	s.seekTarget, s.seeking = t, true
+	s.seekAt, s.seekWait = a.clockNow(), true
+	s.seekLanded, s.seekLandedAt = false, 0
 	s.clearDanmaku()
 	s.dmTo, s.dmLoading = max(0, t-a.dmVideoFlight())/(32*time.Second)*(32*time.Second), false
 	s.dmGen++
@@ -1541,6 +1556,7 @@ func (a *app) setVolume(v float64, muted bool) {
 	a.rrApplyVolume(a.sound(modeRenren))
 	a.tvApplyVolume(a.sound(modeTVBox))
 	a.liveApplyVolume()
+	a.xmApplyVolume(a.sound(modeXimalaya))
 }
 
 // setLoudnessNorm turns 音量均衡 on or off for every stream, open or not.
@@ -1865,6 +1881,7 @@ func (a *app) applyRate() {
 	a.ytApplySpeed(a.rateOf(modeYouTube))
 	a.rrApplySpeed(a.rateOf(modeRenren))
 	a.tvApplySpeed(a.rateOf(modeTVBox))
+	a.xmApplySpeed(a.rateOf(modeXimalaya))
 }
 
 func (s *slot) pruneDanmaku(at, flightDur time.Duration) {
@@ -2599,6 +2616,10 @@ func (a *app) escape() {
 		a.liveEscape()
 		return
 	}
+	if a.mode == modeXimalaya {
+		a.xmEscape()
+		return
+	}
 	if a.dmSettingsOpen || a.subtitleOpen || a.qualityOpen || a.speedOpen || a.volumeOpen || a.moreOpen || a.shareOpen {
 		a.dmSettingsOpen, a.subtitleOpen, a.qualityOpen, a.speedOpen, a.volumeOpen, a.moreOpen, a.shareOpen = false, false, false, false, false, false, false
 		return
@@ -2845,7 +2866,7 @@ func (a *app) more(p *page) {
 	if p.from != nil {
 		p = p.from
 	}
-	if p.fetching || p.done || (a.filters(p) && p.emptyBatches >= maxEmptySkipBatches) {
+	if p.fetching || p.done || p.next == nil || (a.filters(p) && p.emptyBatches >= maxEmptySkipBatches) {
 		return
 	}
 	p.fetching = true
@@ -2877,6 +2898,7 @@ func (a *app) more(p *page) {
 				return
 			}
 			p.msg, p.done, p.verified = "", len(vs) == 0, false
+			prevLen := len(p.list)
 			existing := make(map[string]bool, len(p.list))
 			for _, s := range p.list {
 				if s.v.ID != "" {
@@ -2916,6 +2938,9 @@ func (a *app) more(p *page) {
 			}
 			if added > 0 {
 				p.emptyBatches = 0
+				if prevLen == 0 {
+					a.prewarmListHead(p, 0, prewarmListCount)
+				}
 			}
 			a.onOrbitSourceLoaded(p, added)
 			var c *page
@@ -2994,7 +3019,7 @@ func (a *app) fill() {
 		}
 		a.prepare(s)
 	}
-	if len(p.list)-p.idx <= ahead+2 {
+	if p.idx >= len(p.list)-2 || len(p.list)-p.idx <= ahead+2 {
 		a.more(p)
 	}
 	a.sync()
@@ -3783,6 +3808,7 @@ func (a *app) release(s *slot) {
 		s.comments = nil
 	}
 	s.dmLoading, s.seeking = false, false
+	s.seekAt, s.seekWait, s.seekLanded, s.seekLandedAt = time.Time{}, false, false, 0
 	s.dmTo = max(0, s.resume-a.dmVideoFlight()) / (32 * time.Second) * (32 * time.Second)
 	s.dmGen++
 }
@@ -3847,6 +3873,8 @@ func (a *app) syncAwake() {
 		on, display = vp != nil && vp.Playing(), true
 	case a.mode == modeLive && a.liveAnyCellPlaying():
 		on, display = true, true
+	case a.mode == modeXimalaya && a.xmActivelyPlaying():
+		on, display = true, false
 	}
 	if sp, ok := a.sidePlayback(); !on && ok && sp.vp != nil && sp.vp.Playing() { // 分屏's side plays on
 		on, display = true, true
@@ -4018,6 +4046,8 @@ func (a *app) followVideo() {
 		if tp := a.tv.player; tp != nil {
 			follow(tp.pl.vp)
 		}
+	case a.mode == modeXimalaya && a.xmPlaying():
+		a.xmTick()
 	case a.isShortVideo() && !a.paused && len(a.pages) > 0:
 		p := a.cur()
 		if !p.plays() || p.idx >= len(p.list) {
@@ -4048,6 +4078,45 @@ func (a *app) advanceAfterFrame(p *page, s *slot) {
 		a.lastNav = time.Time{}
 		a.step(d)
 	})
+}
+
+// seekBufferDelay is how long playback may stall after a seek before showing
+// the centered buffering pill (#392).
+const seekBufferDelay = 300 * time.Millisecond
+
+// seekBuffering updates s's post-seek buffering state against playback position
+// at and reports whether the centered buffering pill should be shown now, or
+// how long to wait before re-checking.
+func (a *app) seekBuffering(s *slot, at time.Duration, now time.Time) (show bool, wait time.Duration) {
+	if !s.seekWait {
+		return false, 0
+	}
+	if a.paused {
+		s.seekWait, s.seekLanded = false, false
+		return false, 0
+	}
+	if !s.opened() || s.v.Live != nil || s.v.IsAlbum() || s.err != nil || (s.vp != nil && s.vp.Err() != nil) {
+		return false, 0
+	}
+	stillSeeking := s.seeking || (s.live != nil && s.live.Seeking())
+	if !stillSeeking {
+		if !s.seekLanded {
+			if at > s.seekTarget+50*time.Millisecond {
+				s.seekWait = false
+				return false, 0
+			}
+			s.seekLanded = true
+			s.seekLandedAt = at
+		} else if at != s.seekLandedAt {
+			s.seekWait, s.seekLanded = false, false
+			return false, 0
+		}
+	}
+	elapsed := now.Sub(s.seekAt)
+	if elapsed < seekBufferDelay {
+		return false, seekBufferDelay - elapsed
+	}
+	return true, 0
 }
 
 // watch follows where s plays, at, and reports whether it has looped back
@@ -4088,6 +4157,7 @@ func (a *app) watch(s *slot, at time.Duration) bool {
 
 func (a *app) toggle() {
 	a.pictureTap.pending = false // a click's pause waiting for a second press: this one is it
+	a.spaceTap.slot = nil
 	a.paused = !a.paused
 	a.sync()
 	a.preloadNextVideo(a.cur())
@@ -4290,7 +4360,8 @@ func Run() error {
 		log.Println("douyin: already running")
 		return nil
 	}
-	mygo.App.OnSecondInstance(func([]string, string) { mygo.App.Focus() })
+	var cliQueue cliInbox
+	mygo.App.OnSecondInstance(func(args []string, _ string) { cliQueue.push(args) })
 	startLog(logDir()) // after the lock: a second instance would rotate the first's log
 	c, err := dy.New()
 	if err != nil {
@@ -4436,6 +4507,7 @@ func Run() error {
 			a.tvClose()
 			a.fqClose()
 			a.liveClose()
+			a.xmClose()
 			a.stopCompanion()
 			a.keepWatched()
 			if a.hub != nil {
@@ -4489,6 +4561,9 @@ func Run() error {
 		case modeLive:
 			a.ensureLive()
 			a.liveEnsureActiveLoaded()
+		case modeXimalaya:
+			a.ensureXM()
+			a.xmEnsureActiveLoaded()
 		default:
 			a.startDouyinServices()
 		}
@@ -4496,6 +4571,8 @@ func Run() error {
 			a.hgOpenReleaseNotice(launchNotice)
 		}
 		a.resumeLaunch(os.Args[1:])
+		a.applyLaunchCLI(os.Args[1:])
+		cliQueue.attach(a)
 		a.watchUpdates()
 		if f := stallFile(); f != "" {
 			go watchMainThread(context.Background(), func(fn func()) { go mygo.RunOnMain(fn) }, f, mainStallAfter)

@@ -4,7 +4,7 @@
 
 ## 当前已支持范围
 
-- **Windows 10 / 11（x64）**：红果、B站、人人、TVBox、抖音、番茄小说与聚合直播（虎牙、斗鱼、B站、抖音）。
+- **Windows 10 / 11（x64）**：红果、B站、人人、TVBox、抖音、番茄小说、聚合直播（虎牙、斗鱼、B站、抖音）与喜马拉雅。
 - **Android / Android TV**：已推出并持续迭代，版本进展与反馈集中追踪于 [#8](https://github.com/margbug01/MyDouyin/issues/8)。
 
 ## 大平台与跨端规划（远期）

@@ -377,7 +377,7 @@ func TestMyLiveModeSettingsMigrationAndShortcut(t *testing.T) {
 	}`
 	a := settingsApp(t, legacyJSON)
 	ordered := a.modes.ordered()
-	if want := []appMode{modeBili, modeDouyin, modeHongguo, modeRenren, modeTVBox, modeFanqie, modeLive}; !slices.Equal(ordered, want) {
+	if want := []appMode{modeBili, modeDouyin, modeHongguo, modeRenren, modeTVBox, modeFanqie, modeLive, modeXimalaya}; !slices.Equal(ordered, want) {
 		t.Fatalf("legacy mode order = %v, want %v", ordered, want)
 	}
 	shown := a.modes.shown()
@@ -1545,5 +1545,100 @@ func TestMyLiveQuadScreenshot(t *testing.T) {
 		if err := os.WriteFile(searchPath, sbuf.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestMyLiveVolumeBoost300AndNoHeadroomCut(t *testing.T) {
+	env := newMyLiveTestEnv(t)
+	// Ensure global loudness norm is ON (the default) to prove MyLive streams
+	// are never attenuated by ScalarLeveler's -6 dB metadata-less headroom cut.
+	prevNorm := loudnessNormNow.Swap(true)
+	t.Cleanup(func() { loudnessNormNow.Store(prevNorm) })
+
+	var capturedOpts []media.StreamOptions
+	origOpen := env.a.openLiveStream
+	env.a.openLiveStream = func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error) {
+		capturedOpts = append(capturedOpts, opts)
+		return origOpen(ctx, rawURL, opts, native)
+	}
+
+	env.a.switchMode(modeLive)
+	env.settle()
+	env.a.liveOpenRoomInSlot(0, livepkg.PlatformHuya, "660000", "", "测试音量放大", "主播甲", "")
+	env.settle()
+
+	if len(capturedOpts) == 0 {
+		t.Fatal("expected stream open call")
+	}
+	if capturedOpts[0].LoudnessNorm {
+		t.Fatalf("MyLive stream opened with LoudnessNorm=true; want false to avoid -6 dB cut")
+	}
+
+	fp := env.opened[len(env.opened)-1]
+	getVol := func() float64 {
+		fp.mu.Lock()
+		defer fp.mu.Unlock()
+		return fp.volume
+	}
+
+	// Default 100% passes full 1.0 gain without attenuation.
+	if got := getVol(); got != 1.0 {
+		t.Fatalf("default player volume = %v, want 1.0", got)
+	}
+
+	// Nudge up past 100% up to 300% ceiling.
+	for range 25 {
+		env.a.liveNudgeCellVolume(0, 0.1)
+	}
+	if env.a.ml.cells[0].volume != 3.0 {
+		t.Fatalf("cell volume after +250%% nudge = %v, want 3.0", env.a.ml.cells[0].volume)
+	}
+	if got := getVol(); got != 3.0 {
+		t.Fatalf("player volume at 300%% = %v, want 3.0", got)
+	}
+	env.tt.Frame()
+	if _, ok := env.tt.Find("300%"); !ok {
+		t.Fatal("expected 300% indicator on cell toolbar")
+	}
+
+	// Lower global pane gain to 40% (0.4): at 250% cell boost, effective gain
+	// reaches full 1.0 (0.4 * 2.5 = 1.0), proving >100% slider directly boosts
+	// live streams even when global/system app volume is kept low.
+	env.a.setVolume(0.4, false)
+	env.a.ml.cells[0].volume = 2.5
+	env.a.liveApplyVolume()
+	if got := getVol(); got < 0.99 || got > 1.01 {
+		t.Fatalf("effective gain at 40%% app * 250%% cell = %v, want 1.0", got)
+	}
+
+	// Mute and unmute preserves boosted volume (250%), not clobbered back to 100%.
+	env.a.setVolume(1.0, false)
+	env.a.liveToggleCellMute(0)
+	if !fp.isMuted() || getVol() != 0 {
+		t.Fatalf("muted state mismatch: muted=%v vol=%v", fp.isMuted(), getVol())
+	}
+	env.a.liveToggleCellMute(0)
+	if fp.isMuted() || env.a.ml.cells[0].volume != 2.5 || getVol() != 2.5 {
+		t.Fatalf("unmute did not restore 250%%: muted=%v cellVol=%v playerVol=%v", fp.isMuted(), env.a.ml.cells[0].volume, getVol())
+	}
+
+	// Open volume popover and click the quick 100% reset button.
+	if err := env.tt.Click("调节本窗音量"); err != nil {
+		t.Fatalf("open volume popover: %v", err)
+	}
+	env.tt.Frame()
+	if err := env.tt.Click("重置为 100%"); err != nil {
+		t.Fatalf("click 100%% reset: %v", err)
+	}
+	if env.a.ml.cells[0].volume != 1.0 || getVol() != 1.0 {
+		t.Fatalf("after reset: cellVol=%v playerVol=%v, want 1.0", env.a.ml.cells[0].volume, getVol())
+	}
+
+	// Nudge down to 0% clamps cleanly and never goes negative.
+	for range 15 {
+		env.a.liveNudgeCellVolume(0, -0.1)
+	}
+	if env.a.ml.cells[0].volume != 0 || getVol() != 0 {
+		t.Fatalf("floor clamp failed: cellVol=%v playerVol=%v", env.a.ml.cells[0].volume, getVol())
 	}
 }
