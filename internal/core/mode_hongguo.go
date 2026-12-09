@@ -67,7 +67,7 @@ type hongguoMode struct {
 }
 
 func newHongguoMode(e *env) (adapter, error) {
-	svc, err := newHGService(hg.Config{ProfileDir: e.profileDir})
+	svc, err := newHGService(hg.Config{ProfileDir: e.profileDir, Direct: true})
 	if err != nil {
 		return nil, err
 	}
