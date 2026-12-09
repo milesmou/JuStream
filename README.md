@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.0-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.1-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.0`（commit [`65ae474`](https://github.com/margbug01/MyDouyin/commit/65ae474a94aaa23c75429c8c3797e6142a470c96)，2026-12-09，选择性合入）
+- **对齐基线版本**：`v0.3.1`（commit [`cc903b2`](https://github.com/margbug01/MyDouyin/commit/cc903b28f22c0a527af5afac1fe629aa8c6524da)，2026-12-09，选择性合入）
 
-- **最近同步**：合入上游 [v0.3.0](https://github.com/margbug01/MyDouyin/tree/v0.3.0) 的桌面端与 Android TV 分组模式切换、桌面端 7 分类设置与 Android TV 分类设置及平台显隐管理、B 站 Cookie 导入与内置 WebView 登录、红果相关作品与原著/漫剧联动及播放页简介内联、番茄跨设备云端进度同步与自动阅读提速、喜马拉雅云端历史同步与我的/历史入口、Android TV `PackageInstaller.Session` 更新安装与移动端全屏状态栏适配、抖音防验证重试风暴、低带宽与 B 站 DASH 超时降级、客厅伴侣固定默认端口 `43220`、Windows 窗口三键热区修复及红果清屏弹幕开关修复。保留 JuStream 品牌与发布版本号、已下线频道取舍、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏与模式切换布局，上游 `PROGRESS.md` 与 `mygo.json` 版本变更不合入。
+- **最近同步**：合入上游 [v0.3.1](https://github.com/margbug01/MyDouyin/tree/v0.3.1) 的纯 Go `moejs` 插件运行时、「插件市场」与内置「懂片帝」插件、无头 Linux / Docker 客厅伴侣服务端（`mydouyin-companion`）与内嵌管理 WebUI、同进程双屏独立副窗口与 CLI 唤醒、B 站 App 个性化推荐流/卡片不感兴趣与拉黑/纯 Go DASH 批量下载、番茄小说段评/章评/书评同步与双端排版及大书架云同步加固、后台/最小化/托盘自动连播修复、浅色全屏去白角、清屏底部细进度条、短视频长简介展开、MyTV `okhttp` UA 兼容、纯音频防误报及弱网 CDN 规避与 macOS VOD 代理修复。保留 JuStream 品牌与发布版本号、已下线频道取舍、Windows 窄栏/无左边缘浮窗及 Android TV 窄栏与独立卡片模式切换布局，上游 `PROGRESS.md`、`CHANGELOG.md` 与 `mygo.json` 版本变更不合入。
 
 ## 本仓库改动记录
 

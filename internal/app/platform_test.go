@@ -67,19 +67,13 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 
 	// MyHongguo from MyTikTok puts Douyin's state back live, where Douyin's
 	// answers arriving meanwhile are written.
-	tt.Key(ui.Cmd, ui.Key2)
+	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
 	if a.mode != modeHongguo || a.isTikTok() || !a.signedIn || a.me.Name != "DouyinUser" {
 		t.Fatalf("Douyin state not live in MyHongguo: mode=%v signedIn=%v me=%+v", a.mode, a.signedIn, a.me)
 	}
-	// Cmd+1 returns to the Short Video group's remembered mode (MyTikTok),
-	// pressing Cmd+1 again flips to MyDouyin, and once more returns to MyTikTok.
-	tt.Key(ui.Cmd, ui.Key1)
-	tt.Frame()
-	if a.mode != modeTikTok || a.cur() != a.ttFeed || a.signedIn {
-		t.Fatalf("Cmd+1 did not return to remembered TikTok: mode=%v cur=%v signedIn=%v", a.mode, a.cur(), a.signedIn)
-	}
-	tt.Key(ui.Cmd, ui.Key1)
+	// Cmd+4 returns to the Short Video group (Douyin, since TikTok is retired in JuStream).
+	tt.Key(ui.Cmd, ui.Key4)
 	tt.Frame()
 	if a.mode != modeDouyin || a.cur() != home || !a.signedIn || a.me.Name != "DouyinUser" {
 		t.Fatalf("Douyin snapshot not restored: mode=%v cur=%v signedIn=%v me=%+v", a.mode, a.cur(), a.signedIn, a.me)
@@ -87,7 +81,7 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 	if opts := a.videoOptions(dy.Video{ID: "1"}); opts.Client != nil || a.liveOptions().Client != nil {
 		t.Fatal("Douyin's streams must not take TikTok's proxy")
 	}
-	tt.Key(ui.Cmd, ui.Key1)
+	tt.Key(ui.Cmd, ui.Key4)
 	tt.Frame()
 	if a.mode != modeDouyin {
 		t.Fatalf("removed shortcut changed mode to %v", a.mode)

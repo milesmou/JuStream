@@ -187,7 +187,7 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
         return
     }
     Box(browseModifier) {
-        if (vm.page == Page.FEED && !vm.mode.vertical) HeroBackdrop(vm)
+        if (vm.page == Page.FEED && !vm.modeInfo().isVertical) HeroBackdrop(vm)
         Box(
             Modifier
                 .fillMaxSize()
@@ -236,6 +236,7 @@ private val modePickerOrder = listOf(
     Mode.FANQIE,
     Mode.LIVE,
     Mode.XIMALAYA,
+    Mode.DONGPIAN,
 )
 
 internal val MODE_PICKER_CARD_WIDTH = 112.dp
@@ -244,9 +245,17 @@ internal val MODE_PICKER_H_SPACING = 16.dp
 internal val MODE_PICKER_V_SPACING = 14.dp
 internal const val MODE_PICKER_MAX_COLUMNS = 4
 
-/** Visible modes for the mode picker in JuStream's canonical order. */
-internal fun modePickerVisibleModes(hidden: Set<Mode> = emptySet()): List<Mode> =
-    modePickerOrder.filter { it !in hidden }.ifEmpty { modePickerOrder }
+/** Visible modes for the mode picker in JuStream's canonical order, appending dynamic plugins. */
+internal fun modePickerVisibleModes(
+    hidden: Set<Mode> = emptySet(),
+    modeInfos: List<ModeInfo> = emptyList(),
+): List<Mode> {
+    val dynamic = modeInfos
+        .map { it.id }
+        .filter { it !in modePickerOrder && it != Mode.YOUTUBE && it != Mode.TIKTOK }
+    val all = modePickerOrder + dynamic
+    return all.filter { it !in hidden }.ifEmpty { all }
+}
 
 /** Columns per row for the mode picker: fits [availableWidth] without horizontal scrolling, capped at [maxColumns]. */
 internal fun modePickerColumns(
@@ -284,7 +293,7 @@ private fun modeStatusText(info: ModeInfo): String = when {
 private fun ModePickerOverlay(vm: AppViewModel) {
     val isTv = LocalIsTv.current
     val inputMode = LocalInputModeManager.current.inputMode
-    val modes = modePickerVisibleModes(vm.hiddenModes)
+    val modes = modePickerVisibleModes(vm.hiddenModes, vm.modes)
     val requesters = remember(modes) { modes.associateWith { FocusRequester() } }
     val targetMode = modePickerInitialFocusMode(modes, vm.mode)
     val targetFocus = targetMode?.let { requesters[it] }
@@ -333,7 +342,12 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.Top,
                                             ) {
-                                                Image(painterResource(m.icon), null, Modifier.size(40.dp))
+                                                ModeIcon(
+                                                    mode = m,
+                                                    info = info,
+                                                    apiBaseUrl = vm.client?.endpoint?.apiBaseUrl,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
                                                 if (isActive) {
                                                     Box(Modifier.size(8.dp).background(accent, CircleShape))
                                                 }
@@ -554,7 +568,7 @@ fun ErrorPane(vm: AppViewModel, error: dev.margbug.mydouyin.tv.core.ErrorDetail,
     val webLogin = !isTv && WebLoginSite.forMode(vm.mode) != null
     val loginLabel = when {
         webLogin -> "网页登录"
-        !modeSupportsQrLogin(vm.mode) -> "登录 ${vm.modeInfo(vm.mode).label}"
+        !modeSupportsQrLogin(vm.mode, vm.modeInfo(vm.mode)) -> "登录 ${vm.modeInfo(vm.mode).label}"
         else -> "扫码登录"
     }
     val (label, action) = when (error.action) {

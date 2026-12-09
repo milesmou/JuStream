@@ -31,6 +31,7 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/live/livehub"
 	"douyin/internal/media"
+	"douyin/internal/plugin"
 	"douyin/internal/rr"
 	"douyin/internal/tiktok"
 	"douyin/internal/tvbox"
@@ -88,6 +89,9 @@ type slot struct {
 	descTrans       string
 	descShowTrans   bool
 	descTranslating bool
+	descOpen        bool
+	descScroll      ui.ScrollState
+	descMeasured    string
 }
 
 // players are what plays a video once it is opened: vp shows it, ap plays
@@ -313,8 +317,9 @@ func (a *app) syncWindowButtons() {
 // app is read and changed on the main thread: by the view, and by goroutines through post.
 type app struct {
 	win                 *mygo.Window
+	splitWin            *mygo.Window // 分屏 popped out into an independent secondary window (#431)
 	mainVideo, pipVideo nativeSurface
-	splitVideo          nativeSurface // 分屏's side pane, in the main window (split.go)
+	splitVideo          nativeSurface // 分屏's side pane, in the main window or splitWin (split.go)
 	split               splitState
 	videoRotation       videoRotation
 	captureMu           sync.Mutex
@@ -332,6 +337,7 @@ type app struct {
 	slide               *slide    // the step to the video shown, sliding in over the last, or nil
 	slides              int       // steps so far, each slide's own
 	swipeAt             time.Time // the last trackpad scroll of the swipe on the stage
+	descScrollHit       bool      // current wheel event hit an unfolded caption scroll box (#424)
 	picturePress        picturePress
 	pictureTap          pictureTap
 	spaceTap            spaceTap
@@ -412,6 +418,7 @@ type app struct {
 	mentionSeq int // invalidates a pending mention lookup on another click or navigation
 
 	speeds         [modeCount]float64 // each mode's own speed (#217); 0 plays at 1x
+	pluginSpeeds   map[string]float64 // per-plugin speeds keyed by plugin ID
 	speedStep      float64            // 调速步进, one of speedSteps; 0 for the default
 	keys           keyBindings        // every action's keys (shortcuts.go); zero for the defaults
 	keyOverrides   map[string]string
@@ -463,6 +470,7 @@ type app struct {
 	mineFrom    []*page // the pages 我的 was opened over, which its back button returns to
 	autoTheater bool    // 网页全屏 came on as the window shrank, and goes as it grows (syncMinSize)
 	wasSmall    bool    // the window was smaller than the regular layout needs, as last laid out
+	lastMinW    int     // last modeMinSize width seen by syncMinSize
 	regularSize [2]int  // the window's size as the regular layout last had it
 	minSize     [2]int  // the least size last given the window
 	qualityOpen bool    // the bar's menus
@@ -483,6 +491,8 @@ type app struct {
 	minimizeToTray, trayKeepsPlaying bool
 	inTray                           bool          // the window is hidden in the tray (hideToTray)
 	awayStop                         chan struct{} // ends following the video while no frame does (followAway)
+	awayMainMin, awayMainOff         bool          // main window minimized or unfocused (may be occluded)
+	awaySideMin, awaySideOff         bool          // detached secondary window minimized or unfocused
 	// closeToTray keeps the app in the tray when the window closes (#33);
 	// quitting is set once a quit is under way, which closes it all the same.
 	closeToTray bool
@@ -588,54 +598,69 @@ type app struct {
 	historyWait int    // 观看历史's gen while it waits for them to be told to load (freshHistory), 0 none
 	historyFind string // what is typed in 观看历史's search field (#61)
 
-	settingsOpen          bool            // the settings dialog (settings.go)
-	settingsPage          settingsPage    // the page of it shown
-	settingsModeGroup     modeGroupID     // active group in 各模式专属
-	settingsCollapsedMode [modeCount]bool // sibling mode cards collapsed in 各模式专属
-	settingsQuery         string          // live global search query in settings nav
-	settingsSearchBox     ui.Handle       // focus handle for global settings search input
-	settingsKeyQuery      string          // live search query on 快捷键
-	settingsKeyBox        ui.Handle       // focus handle for 快捷键 search input
-	settingsKeyScope      string          // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "hongguo", "bili", "fanqie")
-	settingsAISubOpen     bool            // collapsible AI 实时字幕接口 panel
-	settingsTVAdvOpen     bool            // collapsible MyTV 高级 · TMDB 与安卓源引擎 panel
-	settingsExtAdvOpen    bool            // collapsible 外部播放器高级选项 panel
-	settingsCompOpen      bool            // collapsible 客厅电视伴侣 panel
-	settingsDAVOpen       bool            // collapsible WebDAV 云同步 panel
-	settingsSponsorOpen   bool            // collapsible B 站空降助手 panel (#278)
-	settingsFQTTSOpen     bool            // collapsible 番茄小说听书 panel (#355)
-	sponsor               sponsorSettings
-	settingsFile          string      // where the settings are kept, "" not to keep them
-	dl                    dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
-	lv                    localVideos // 抖音's 本地, the videos of folders here (dy_local.go)
-	saved                 settings    // latest settings queued for disk
-	settingsSave          settingsWriter
-	backup                backupState // the settings' 备份 page (#189)
+	settingsOpen             bool            // the settings dialog (settings.go)
+	settingsPage             settingsPage    // the page of it shown
+	settingsModeGroup        modeGroupID     // active group in 各模式专属
+	settingsCollapsedMode    [modeCount]bool // sibling mode cards collapsed in 各模式专属
+	settingsCollapsedPlugins map[string]bool // plugin cards collapsed in 各模式专属
+	settingsQuery            string          // live global search query in settings nav
+	settingsSearchBox        ui.Handle       // focus handle for global settings search input
+	settingsKeyQuery         string          // live search query on 快捷键
+	settingsKeyBox           ui.Handle       // focus handle for 快捷键 search input
+	settingsKeyScope         string          // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "hongguo", "bili", "fanqie")
+	settingsAISubOpen        bool            // collapsible AI 实时字幕接口 panel
+	settingsTVAdvOpen        bool            // collapsible MyTV 高级 · TMDB 与安卓源引擎 panel
+	settingsExtAdvOpen       bool            // collapsible 外部播放器高级选项 panel
+	settingsCompOpen         bool            // collapsible 客厅电视伴侣 panel
+	settingsDAVOpen          bool            // collapsible WebDAV 云同步 panel
+	settingsSponsorOpen      bool            // collapsible B 站空降助手 panel (#278)
+	settingsFQTTSOpen        bool            // collapsible 番茄小说听书 panel (#355)
+	sponsor                  sponsorSettings
+	settingsFile             string      // where the settings are kept, "" not to keep them
+	dl                       dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
+	lv                       localVideos // 抖音's 本地, the videos of folders here (dy_local.go)
+	saved                    settings    // latest settings queued for disk
+	settingsSave             settingsWriter
+	backup                   backupState // the settings' 备份 page (#189)
 
 	hub     *hub.Log   // the cross-mode watch timeline and recent searches (hub_ui.go)
 	hubUI   hubUIState // its 历史 / 全部来源搜索 panel
 	hubRev  int        // counts what was recorded, so the panel reloads after one
 	hubLast hub.Item   // the item recorded last, which a relaunch for an update opens again (#131)
 
-	mode           appMode
-	brandMenuOpen  bool
-	brandMenuDown  bool
-	brandMenuHover [modeGroupCount]bool
-	brandHoverAt   time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
-	groupLast      [modeGroupCount]appMode // last active mode remembered per mode group
-	groupLastSet   [modeGroupCount]bool
-	modes          modeLayout    // their order and the ones hidden from the lists (#197)
-	dragTrack      modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
-	hg             *hgApp
-	bili           *biliApp
-	yt             *ytApp
-	ytWeb          ytWeb
-	rr             *rrApp
-	tv             *tvApp
-	fq             *fqApp
-	ml             *liveApp
-	xm             *xmApp
-	guestSigner    guestLiveSigner
+	mode                appMode
+	brandMenuOpen       bool
+	brandMenuDown       bool
+	brandMenuHover      [modeGroupCount]bool
+	brandHoverAt        time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
+	groupLast           [modeGroupCount]appMode // last active mode remembered per mode group
+	groupLastSet        [modeGroupCount]bool
+	modes               modeLayout    // their order and the ones hidden from the lists (#197)
+	dragTrack           modeDragTrack // a mode dragged out of the menu or the dock, to go beside (split_drag.go)
+	hg                  *hgApp
+	bili                *biliApp
+	yt                  *ytApp
+	ytWeb               ytWeb
+	rr                  *rrApp
+	tv                  *tvApp
+	fq                  *fqApp
+	ml                  *liveApp
+	xm                  *xmApp
+	activePluginID      string
+	pluginReg           *plugin.Registry
+	plugins             map[string]*pluginApp
+	pluginLogos         map[string]cachedPluginLogo
+	pluginMarketURLs    []string
+	pluginMarketItems   []plugin.MarketItem
+	pluginMarketSeeded  bool
+	pluginMarketLoading bool
+	pluginMarketFilter  string
+	pluginMarketDraft   string
+	pluginMarketURLBox  ui.Handle
+	pluginURLPulling    bool
+	pluginInstalling    map[string]bool
+	pluginVerifying     map[string]bool
+	guestSigner         guestLiveSigner
 
 	// MyTikTok's state (platform.go, tt_web.go).
 	tt                   *tiktok.Client
@@ -698,6 +723,7 @@ type app struct {
 	openLiveStream       func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 	newXMService         func(xm.Config) xm.Service
 	openXMAudio          func(ctx context.Context, rawURL string, opts media.StreamOptions) (xmAudioPlayer, error)
+	openPluginStream     func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)
 	fqFontSize           int    // default 18 (13..32)
 	fqLineHeightPct      int    // default 175 (130..240 -> 1.30..2.40)
 	fqPageWidth          int    // default 760 (520..1200)
@@ -1572,6 +1598,7 @@ func (a *app) setVolume(v float64, muted bool) {
 	a.tvApplyVolume(a.sound(modeTVBox))
 	a.liveApplyVolume()
 	a.xmApplyVolume(a.sound(modeXimalaya))
+	a.pluginsApplyVolume()
 }
 
 // setLoudnessNorm turns 音量均衡 on or off for every stream, open or not.
@@ -1839,7 +1866,16 @@ const minSpeed, maxSpeed = 0.25, 4.0
 // and the ones to come; the other modes keep their own (#217). What is not a
 // speed plays at 1x.
 func (a *app) setSpeed(m appMode, s float64) {
-	a.speeds[m] = clampSpeed(s)
+	cs := clampSpeed(s)
+	if int(m) >= 0 && int(m) < modeCount {
+		a.speeds[m] = cs
+	}
+	if m.isPlugin() {
+		if a.pluginSpeeds == nil {
+			a.pluginSpeeds = map[string]float64{}
+		}
+		a.pluginSpeeds[a.resolvePluginID(m)] = cs
+	}
 	a.speedDue = time.Time{}
 	a.applyRate()
 }
@@ -1858,7 +1894,16 @@ const speedSettle = 120 * time.Millisecond
 // keySpeed records the speed a key chose; settleSpeed plays it once the
 // presses stop.
 func (a *app) keySpeed(s float64) {
-	a.speeds[a.mode] = clampSpeed(s)
+	cs := clampSpeed(s)
+	if int(a.mode) >= 0 && int(a.mode) < modeCount {
+		a.speeds[a.mode] = cs
+	}
+	if a.mode.isPlugin() {
+		if a.pluginSpeeds == nil {
+			a.pluginSpeeds = map[string]float64{}
+		}
+		a.pluginSpeeds[a.resolvePluginID(a.mode)] = cs
+	}
 	a.speedDue = time.Now().Add(speedSettle)
 }
 
@@ -1897,6 +1942,7 @@ func (a *app) applyRate() {
 	a.rrApplySpeed(a.rateOf(modeRenren))
 	a.tvApplySpeed(a.rateOf(modeTVBox))
 	a.xmApplySpeed(a.rateOf(modeXimalaya))
+	a.pluginsApplySpeed()
 }
 
 func (s *slot) pruneDanmaku(at, flightDur time.Duration) {
@@ -2524,11 +2570,11 @@ func (a *app) escape() {
 		a.brandMenuOpen = false
 		return
 	}
-	if a.split.on && a.split.menu != sideMenuNone { // the side bar's menu, before the side's full screen
+	if a.split.on && !a.split.detached && a.split.menu != sideMenuNone { // the side bar's menu, before the side's full screen
 		a.split.menu = sideMenuNone
 		return
 	}
-	if a.split.zoomed {
+	if !a.split.detached && a.split.zoomed {
 		a.split.zoomed = false
 		return
 	}
@@ -2662,6 +2708,10 @@ func (a *app) escape() {
 	}
 	if a.mode == modeXimalaya {
 		a.xmEscape()
+		return
+	}
+	if a.mode.isPlugin() {
+		a.pluginEscape()
 		return
 	}
 	if a.dmSettingsOpen || a.subtitleOpen || a.qualityOpen || a.speedOpen || a.volumeOpen || a.moreOpen || a.shareOpen {
@@ -2901,6 +2951,9 @@ func (a *app) post(fn func()) {
 		fn()
 		if a.pip != nil {
 			a.pip.Invalidate()
+		}
+		if a.splitWin != nil {
+			a.splitWin.Invalidate()
 		}
 	})
 }
@@ -3932,6 +3985,7 @@ func (a *app) sync() {
 	}
 	a.syncClip()
 	a.syncPhotos(p)
+	a.syncFollowAway()
 }
 
 // syncAwake keeps the computer from sleeping while the video shown plays,
@@ -3967,6 +4021,11 @@ func (a *app) syncAwake() {
 		on, display = true, true
 	case a.mode == modeXimalaya && a.xmActivelyPlaying():
 		on, display = true, false
+	case a.pluginPlaying():
+		if p := a.activePlugin(); p != nil && p.player != nil {
+			vp := p.player.pl.vp
+			on, display = vp != nil && vp.Playing(), true
+		}
 	}
 	if sp, ok := a.sidePlayback(); !on && ok && sp.vp != nil && sp.vp.Playing() { // 分屏's side plays on
 		on, display = true, true
@@ -4052,6 +4111,10 @@ func (a *app) moveVideo(p *page, i, d int, now time.Time) {
 		prev = p.sheetAway
 	}
 	p.sheetAway = nil
+	if p.idx < len(p.list) {
+		p.list[p.idx].descOpen = false
+		p.list[p.idx].descScroll = ui.ScrollState{}
+	}
 	if p.idx < len(p.list) && i < len(p.list) {
 		a.slides++
 		a.slide = &slide{n: a.slides, from: p.list[p.idx].v.Poster, to: p.list[i], dir: d}
@@ -4074,15 +4137,94 @@ func (a *app) moveVideo(p *page, i, d int, now time.Time) {
 // minimizedTick is how often a minimized window follows its video.
 const minimizedTick = 250 * time.Millisecond
 
-// followWhileMinimized follows the feed's video while w is minimized, as
-// its stage does each frame, which a minimized window builds none of
-// (#153): the sound Windows plays apart from the picture keeps with it and
-// starts again as it loops, rather than falling silent until the window
-// shows and seeking there, and 连播 moves on as the video ends, not as
-// the window shows again. A window in the tray is followed too (hideToTray).
+// followWhileMinimized follows active playback while w is minimized or
+// unfocused (occluded behind another app), as its stage does each frame,
+// which an unseen window builds none of (#153, #439, #440): the sound
+// Windows plays apart from the picture keeps with it and starts again as it
+// loops, and 连播 / 下一集 advances on time rather than waiting for the
+// window to return. A window in the tray is followed too (hideToTray).
 func (a *app) followWhileMinimized(w *mygo.Window) {
-	w.OnMinimize(func() { a.followAway(true) })
-	w.OnRestore(func() { a.followAway(a.inTray) })
+	isMain := w == a.win
+	setMin := func(on bool) {
+		if isMain {
+			a.awayMainMin = on
+		} else {
+			a.awaySideMin = on
+		}
+		a.syncFollowAway()
+	}
+	setBlur := func(on bool) {
+		if isMain {
+			a.awayMainOff = on
+		} else {
+			a.awaySideOff = on
+		}
+		a.syncFollowAway()
+	}
+	w.OnMinimize(func() { setMin(true) })
+	w.OnRestore(func() { setMin(false) })
+	w.OnBlur(func() { setBlur(true) })
+	w.OnFocus(func() { setBlur(false) })
+	w.OnClosed(func() {
+		if isMain {
+			a.awayMainMin, a.awayMainOff = false, false
+			a.followAway(false)
+		} else {
+			a.awaySideMin, a.awaySideOff = false, false
+			a.syncFollowAway()
+		}
+	})
+}
+
+// windowAway reports whether any open app window may not be rendering UI
+// frames (hidden in tray, minimized, or unfocused/occluded).
+func (a *app) windowAway() bool {
+	if a.inTray || a.awayMainMin || a.awayMainOff {
+		return true
+	}
+	if a.win != nil && a.win.IsMinimized() {
+		return true
+	}
+	if a.splitWin != nil && (a.awaySideMin || a.awaySideOff || a.splitWin.IsMinimized()) {
+		return true
+	}
+	return false
+}
+
+// awayPlaybackActive reports whether any player is actively playing (or
+// loading its next episode/video) and needs periodic background ticks.
+func (a *app) awayPlaybackActive() bool {
+	if sp, ok := a.sidePlayback(); ok && !sp.paused {
+		return true
+	}
+	switch {
+	case a.isShortVideo():
+		return !a.paused && len(a.pages) > 0 && a.cur().plays()
+	case a.hgPlaying():
+		return a.hg.player != nil && !a.hg.player.paused && !a.hg.player.finished
+	case a.biliPlaying():
+		return a.bili.player != nil && !a.bili.player.paused && !a.bili.player.finished
+	case a.biliLivePlaying():
+		return a.bili.live != nil && !a.bili.live.paused
+	case a.ytPlaying():
+		return a.yt.player != nil && !a.yt.player.paused && !a.yt.player.finished
+	case a.rrPlaying():
+		return a.rr.player != nil && !a.rr.player.paused && !a.rr.player.finished
+	case a.tvPlaying() || a.tvLivePlaying():
+		return a.tv.player != nil && !a.tv.player.paused && !a.tv.player.finished
+	case a.pluginPlaying():
+		p := a.activePlugin()
+		return p != nil && p.player != nil && !p.player.paused && !p.player.finished
+	case a.mode == modeXimalaya:
+		return a.xmPlaying()
+	}
+	return false
+}
+
+// syncFollowAway runs the background tick loop only while a window is away
+// and playback is active, stopping cleanly once focused or paused.
+func (a *app) syncFollowAway() {
+	a.followAway(a.windowAway() && a.awayPlaybackActive())
 }
 
 // followAway starts following the video with no frame to do it, or stops.
@@ -4114,29 +4256,51 @@ func (a *app) followAway(on bool) {
 // feed 连播 once it looped, and in 红果 the next episode once one ended. Hongguo's Source Reader and TVBox play their
 // sound apart too.
 func (a *app) followVideo() {
+	if !a.awayPlaybackActive() {
+		a.syncFollowAway()
+		return
+	}
 	follow := func(vp videoPlayer) {
 		if s, ok := vp.(*streamPlayer); ok {
 			s.update()
 		}
 	}
+	if sp, ok := a.sidePlayback(); ok && !sp.paused && sp.tick != nil {
+		sp.tick()
+	}
 	switch {
 	case a.hgPlaying():
-		if hp := a.hg.player; hp != nil {
+		if hp := a.hg.player; hp != nil && !hp.paused {
 			follow(hp.pl.vp)
-			a.hgTick(hp, hp.at(), hp.duration()) // 下一集 as one ends, with 小窗 playing it (#177)
+			a.hgTick(hp, hp.at(), hp.duration()) // 下一集 as one ends, with 小窗 playing it (#177, #439)
 		}
 	case a.biliPlaying():
-		if bp := a.bili.player; bp != nil {
+		if bp := a.bili.player; bp != nil && !bp.paused {
 			follow(bp.pl.vp)
 			a.biliTick(bp, bp.at(), bp.duration()) // the next part, episode or 合集 video, and the progress, with 小窗 playing it (#297)
 		}
 	case a.biliLivePlaying():
-		if lp := a.bili.live; lp != nil {
+		if lp := a.bili.live; lp != nil && !lp.paused {
 			follow(lp.pl.vp)
 		}
+	case a.ytPlaying():
+		if yp := a.yt.player; yp != nil && !yp.paused {
+			follow(yp.pl.vp)
+		}
+	case a.rrPlaying():
+		if rp := a.rr.player; rp != nil && !rp.paused {
+			follow(rp.pl.vp)
+			a.rrTick(rp, rp.at(), rp.duration())
+		}
 	case a.tvPlaying():
-		if tp := a.tv.player; tp != nil {
+		if tp := a.tv.player; tp != nil && !tp.paused {
 			follow(tp.pl.vp)
+		}
+	case a.pluginPlaying():
+		if p := a.activePlugin(); p != nil && p.player != nil && !p.player.paused {
+			pl := p.player
+			follow(pl.pl.vp)
+			a.pluginTick(p, pl, pl.at(), pl.duration())
 		}
 	case a.mode == modeXimalaya && a.xmPlaying():
 		a.xmTick()
@@ -4599,6 +4763,7 @@ func Run() error {
 			a.fqClose()
 			a.liveClose()
 			a.xmClose()
+			a.pluginsClose()
 			a.stopCompanion()
 			a.keepWatched()
 			if a.hub != nil {
@@ -4626,6 +4791,7 @@ func Run() error {
 			}
 			a.closeAISubSession()
 			a.setPip(false)
+			a.closeSplitWindow()
 			if err := a.flushSettings(); err != nil {
 				log.Printf("settings: %v", err)
 			}
@@ -4656,7 +4822,12 @@ func Run() error {
 			a.ensureXM()
 			a.xmEnsureActiveLoaded()
 		default:
-			a.startDouyinServices()
+			if a.mode.isPlugin() {
+				a.ensureActivePlugin()
+				a.pluginEnsureActiveLoaded()
+			} else {
+				a.startDouyinServices()
+			}
 		}
 		if launchNotice != "" {
 			a.hgOpenReleaseNotice(launchNotice)

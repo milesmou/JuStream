@@ -122,10 +122,10 @@ func TestFanqieModeRegistrationAndShortcut(t *testing.T) {
 		t.Fatalf("expected lazy fq init in Douyin mode, got fq=%v calls=%d", a.fq, initCalls)
 	}
 
-	tt.Key(ui.Cmd, ui.Key6)
+	tt.Key(ui.Cmd, ui.Key5)
 	tt.Frame()
 	if a.mode != modeFanqie || initCalls != 1 || a.fq == nil {
-		t.Fatalf("Cmd+6 failed: mode=%v calls=%d fq=%v", a.mode, initCalls, a.fq)
+		t.Fatalf("Cmd+5 failed: mode=%v calls=%d fq=%v", a.mode, initCalls, a.fq)
 	}
 	if a.showsPlayer() {
 		t.Fatal("expected showsPlayer() == false in modeFanqie")
@@ -142,7 +142,7 @@ func TestFanqieModeRegistrationAndShortcut(t *testing.T) {
 	// Switch away and back: reuses existing fqApp without re-initializing.
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
-	tt.Key(ui.Cmd, ui.Key6)
+	tt.Key(ui.Cmd, ui.Key5)
 	tt.Frame()
 	if a.mode != modeFanqie || initCalls != 1 {
 		t.Fatalf("re-entering modeFanqie re-initialized: mode=%v calls=%d", a.mode, initCalls)
@@ -262,7 +262,7 @@ func TestFanqieSettingsRoundTripAndZeroCache(t *testing.T) {
 	os.WriteFile(clampedFile, []byte(`{"fqFontSize":99,"fqLineHeight":50,"fqPageWidth":2500,"fqPaperTheme":"bogus","fqPageMode":"weird","fqCacheLimitMB":99999}`), 0o644)
 	clamped := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	clamped.loadSettings(clampedFile)
-	if clamped.fqFontSizeValue() != 32 || clamped.fqLineHeightPctValue() != 130 || clamped.fqPageWidthValue() != 1200 ||
+	if clamped.fqFontSizeValue() != 32 || clamped.fqLineHeightPctValue() != 130 || clamped.fqPageWidthValue() != fqMaxPageWidth ||
 		clamped.fqPaperThemeValue() != "follow" || clamped.fqPageModeValue() != "scroll" || clamped.fqCacheLimitMBValue() != 2048 {
 		t.Fatalf("clamp mismatch: font=%d line=%d width=%d theme=%q mode=%q cache=%d",
 			clamped.fqFontSizeValue(), clamped.fqLineHeightPctValue(), clamped.fqPageWidthValue(),

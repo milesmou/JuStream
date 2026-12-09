@@ -4,7 +4,12 @@ package app
 // A line with verbs is a template: tl fills in the values it finds there.
 // go test -run TestEnglishHasEveryString lists the strings it lacks.
 var enText = map[string]string{
-	"此平台已不支持": "This platform is no longer supported",
+	"此平台已不支持":                                               "This platform is no longer supported",
+	"已在下载列表中":                                               "Already in downloads",
+	"%d-%d季":                                                "Seasons %d-%d",
+	"TikTok 与 YouTube 自动加载多语言字幕":                            "Automatically load multilingual subtitles for TikTok and YouTube",
+	"切换到其他程序时的播放行为（小窗仅抖音、TikTok、红果与 B 站支持）":                 "Playback behavior when switching to another app (mini player supported on Douyin, TikTok, Hongguo, and Bilibili)",
+	"切换红果短剧 / 视频社区 / 影视剧集 / 短视频 / 阅读听书 / 聚合直播（同组再按切换子频道）": "Switch Hongguo Dramas / Video / Movies & TV / Short Video / Read & Audio / Live (press again to cycle within group)",
 	// aisub_ui.go
 	"自动检测":              "Auto detect",
 	"英语 (en)":           "English (en)",
@@ -3411,7 +3416,7 @@ var enText = map[string]string{
 	"小说正文行高倍数（1.30～2.40）":  "Reader line-height multiplier (1.30–2.40)",
 	"番茄小说默认行距":             "Fanqie default line height",
 	"默认版心宽度":               "Default page width",
-	"正文栏最大宽度（520～1200 px）": "Maximum text column width (520–1200 px)",
+	"正文栏最大宽度（520～1800 px）": "Maximum text column width (520–1800 px)",
 	"番茄小说默认版心宽度":           "Fanqie default page width",
 	"阅读纸张主题":               "Paper theme",
 	"阅读器背景与配色方案":           "Reader background and palette",
