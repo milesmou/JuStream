@@ -15,6 +15,10 @@ on:
         description: "Build and upload workflow artifacts only (skip publishing GitHub Release)"
         type: boolean
         default: false
+      title:
+        description: "Custom GitHub Release title (default: 聚合视频 JuStream <version>)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -388,18 +392,21 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           TAG: ${{ needs.prepare.outputs.tag }}
+          TITLE: ${{ inputs.title }}
           DRAFT: ${{ inputs.draft }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
+          RELEASE_TITLE="${TITLE:-聚合视频 JuStream ${VERSION}}"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Updating existing release $TAG..."
+            echo "Updating existing release $TAG ($RELEASE_TITLE)..."
             gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber release-assets/*
-            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file release-notes.md
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" --notes-file release-notes.md
           else
-            echo "Creating release $TAG..."
-            flags=(--target "$GITHUB_SHA" --title "JuStream ${TAG}" --notes-file release-notes.md)
+            echo "Creating release $TAG ($RELEASE_TITLE)..."
+            flags=(--target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file release-notes.md)
             [[ "$DRAFT" == "true" ]] && flags+=(--draft)
             [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" "${flags[@]}" release-assets/*
