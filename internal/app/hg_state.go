@@ -296,6 +296,7 @@ type hgApp struct {
 func newHGApp(cfg hg.Config) *hgApp {
 	return &hgApp{
 		cfg:            cfg,
+		root:           hgRootDiscover,
 		discChannel:    hgDiscoverChannels[0],
 		discPages:      map[string]*hgSeriesList{},
 		feedSeen:       map[string]bool{},

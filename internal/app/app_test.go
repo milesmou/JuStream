@@ -1566,9 +1566,7 @@ func TestRootsKeepWhatWasOpen(t *testing.T) {
 	for i, s := range a.picks.list {
 		s.v.ID, s.v.Desc = fmt.Sprint("p", i), fmt.Sprint("精选视频", i)
 	}
-	a.home = &page{title: "发现", grid: true}
-	a.orbit.source = orbitPicks
-	a.pages = []*page{a.home}
+	a.pages = []*page{a.picks}
 	a.mine = map[string]*page{}
 	for _, n := range mineTabs {
 		a.mine[n] = stub(n, 1)
@@ -1592,18 +1590,17 @@ func TestRootsKeepWhatWasOpen(t *testing.T) {
 
 	click("精选视频2")
 	click("我的")
-	click("发现")
+	click("精选")
 	if playing() != "p2" {
-		t.Fatalf("引力场 again: %q playing, %d pages", playing(), len(a.pages))
+		t.Fatalf("精选 again: %q playing, %d pages", playing(), len(a.pages))
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.cur() != a.home {
-		t.Fatal("Escape did not go back to 引力场")
+	if a.cur() != a.picks {
+		t.Fatal("Escape did not go back to 精选")
 	}
 
 	author := stub("作者", 1)
-	a.root(a.picks) // 引力场's own 精选 pill would take the click
 	a.open(author)
 	click("我的")
 	click("精选")

@@ -306,6 +306,8 @@ func (a *app) loadSettings(file string) {
 	}
 	if slices.ContainsFunc(launchPages, func(l struct{ value, label string }) bool { return l.value == s.StartPage }) {
 		a.launchPage = s.StartPage
+	} else {
+		a.launchPage = launchPages[0].value
 	}
 	a.hgDirect = hgDirect
 	a.hgSignerURL = strings.TrimSpace(s.HGSignerURL)

@@ -3112,19 +3112,18 @@ func (a *app) setSearchVideos(p *page, on bool) {
 	a.refresh(p)
 }
 
-// launchPages are the roots 抖音 can open on at launch (#257), 引力场 as
-// before unless the settings pick another.
-var launchPages = []struct{ value, label string }{{"", "发现"}, {"picks", "精选"}, {"feed", "推荐"}}
+// launchPages are the roots 抖音 can open on at launch (#257).
+var launchPages = []struct{ value, label string }{{"picks", "精选"}, {"feed", "推荐"}}
 
 // launchRoot is the root 抖音 opens on at launch.
 func (a *app) launchRoot() *page {
-	switch a.launchPage {
-	case "picks":
-		return a.picks
-	case "feed":
+	if a.launchPage == "feed" && a.feed != nil {
 		return a.feed
 	}
-	return a.home
+	if a.picks != nil {
+		return a.picks
+	}
+	return a.feed
 }
 
 // picksPage is 精选's tab id, which refresh takes from the top again.
@@ -4378,7 +4377,6 @@ func Run() error {
 	a.home = &page{title: "发现", grid: true}
 	a.orbitPicks = a.orbitPicksPage(c)
 	a.orbit = orbitState{source: orbitPicks}
-	a.loadOrbitCache()
 	a.follow = a.followPage(c.FollowFeed)
 	a.friends = &page{title: "朋友", next: c.FriendFeed(), grid: true, restart: c.FriendFeed}
 	a.live = &page{title: "直播", next: c.LiveRooms(), grid: true, liveOnly: true, restart: c.LiveRooms, covers: liveCovers}

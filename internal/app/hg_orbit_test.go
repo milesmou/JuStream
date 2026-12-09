@@ -99,6 +99,7 @@ func TestHGOrbitDualWingSplitCycleSwitchAndDetailReturn(t *testing.T) {
 
 	a, tt := newHGTestApp(t, svc)
 	a.switchMode(modeHongguo)
+	a.hgSelectRoot(hgRootOrbit)
 	tt.Frame()
 	waitUntil(t, a, tt, "both wings loaded", func() bool {
 		return a.hg.discoverList("真人剧").loaded && a.hg.discoverList("漫剧").loaded && a.hg.hotLoaded

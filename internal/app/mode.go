@@ -1207,7 +1207,7 @@ func (a *app) modeSettings(c *ui.Context, group func(string, func()), row func(s
 	})
 	group("启动与快捷切换", func() {
 		row("抖音启动页", "进入抖音时优先打开的页面，下次启动生效", func() {
-			labels, cur := make([]string, len(launchPages)), ""
+			labels, cur := make([]string, len(launchPages)), launchPages[0].label
 			for i, l := range launchPages {
 				labels[i] = l.label
 				if l.value == a.launchPage {

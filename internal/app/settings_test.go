@@ -568,17 +568,17 @@ func TestDockLabelsSetting(t *testing.T) {
 }
 
 // 抖音启动页 (#257), chosen in 设置, is the root 抖音 opens on at the next
-// launch; settings written before it open on 引力场 as they did.
+// launch; settings without it (or pointing at removed 引力场) open on 精选.
 func TestLaunchPageSetting(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(file, []byte(`{"autoNext":true,"mode":"douyin"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := withRoots(&app{pages: []*page{stub("推荐", 1)}, home: &page{title: "引力场"}})
+	old := withRoots(&app{pages: []*page{stub("推荐", 1)}, home: &page{title: "发现"}})
 	old.loadSettings(file)
-	if old.launchRoot() != old.home {
-		t.Fatalf("settings from before #257 open on %q", old.launchRoot().title)
+	if old.launchRoot() != old.picks {
+		t.Fatalf("settings without startPage open on %q, want 精选", old.launchRoot().title)
 	}
 
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, settingsFile: file})
@@ -593,15 +593,15 @@ func TestLaunchPageSetting(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing 抖音启动页选择: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W*0.56, r.Y+r.H/2)
+	tt.ClickAt(r.X+r.W*0.75, r.Y+r.H/2)
 	tt.Frame()
-	if a.launchPage != "picks" {
-		t.Fatalf("launchPage = %q after clicking 精选 (rect=%+v)", a.launchPage, r)
+	if a.launchPage != "feed" {
+		t.Fatalf("launchPage = %q after clicking 推荐 (rect=%+v)", a.launchPage, r)
 	}
 	flushTestSettings(t, a)
 	next := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	next.loadSettings(file)
-	if next.launchRoot() != next.picks {
-		t.Fatalf("精选 chosen: the next launch opens on %q", next.launchRoot().title)
+	if next.launchRoot() != next.feed {
+		t.Fatalf("推荐 chosen: the next launch opens on %q", next.launchRoot().title)
 	}
 }

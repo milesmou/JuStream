@@ -277,10 +277,13 @@ func TestHongguoShellViewAndAccentIsolation(t *testing.T) {
 	tt := newTester(a)
 	tt.Frame()
 
-	for _, want := range []string{"红果", "搜剧", "双星", "真人剧", "漫剧", "追剧"} {
+	for _, want := range []string{"红果", "发现", "推荐", "真人剧", "漫剧", "追剧"} {
 		if !tt.HasText(want) {
 			t.Fatalf("Hongguo view missing %q: %q", want, tt.Texts())
 		}
+	}
+	if tt.HasText("搜剧") {
+		t.Fatalf("Hongguo view unexpectedly rendered removed orbit entry: %q", tt.Texts())
 	}
 	// Douyin-only top-right controls must be hidden in MyHongguo mode.
 	texts := tt.Texts()

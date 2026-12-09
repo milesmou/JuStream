@@ -97,9 +97,8 @@ func (a *app) hgDock(c *ui.Context, h *hgApp, winH float32) {
 		root hgRootKind
 	}
 	items := []hgDockItem{
-		{key: "orbit", icon: iconOrbit, root: hgRootOrbit},
-		{key: "feed", icon: iconShuffle, root: hgRootFeed},
 		{key: "discover", icon: iconCompass, root: hgRootDiscover},
+		{key: "feed", icon: iconShuffle, root: hgRootFeed},
 		{key: "rank", icon: iconTrend, root: hgRootRank},
 		{key: "filter", icon: iconGrid, root: hgRootFilter},
 		{key: "new", icon: iconSpark, root: hgRootNew},
