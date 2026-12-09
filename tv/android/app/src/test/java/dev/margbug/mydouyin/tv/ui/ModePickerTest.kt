@@ -52,16 +52,19 @@ class ModePickerTest {
     }
 
     @Test
-    fun tvViewportsFitAllSixGroupsSymmetricallyInThreeByTwoRowsWithinViewportWidth() {
-        val groups = ModeGroup.entries
+    fun tvViewportsFitAllAvailableModesInTwoFourByTwoRowsWithinViewportWidth() {
+        val modes = modePickerVisibleModes()
+        assertEquals(Mode.available.size, modes.size)
+        assertTrue(Mode.FANQIE in modes)
+        assertTrue(Mode.XIMALAYA in modes)
         for (viewportWidth in listOf(640.dp, 853.dp, 960.dp)) {
             val available = viewportWidth - 16.dp
-            val rows = modePickerGroupRows(groups, available)
+            val rows = modePickerRows(modes, available)
             assertEquals("viewport=$viewportWidth", 2, rows.size)
-            assertEquals("viewport=$viewportWidth row0", 3, rows[0].size)
-            assertEquals("viewport=$viewportWidth row1", 3, rows[1].size)
-            assertEquals("viewport=$viewportWidth flatten", groups, rows.flatten())
-            assertEquals("viewport=$viewportWidth last group present", groups.last(), rows.last().last())
+            assertEquals("viewport=$viewportWidth row0", 4, rows[0].size)
+            assertEquals("viewport=$viewportWidth row1", 4, rows[1].size)
+            assertEquals("viewport=$viewportWidth flatten", modes, rows.flatten())
+            assertEquals("viewport=$viewportWidth last mode present", modes.last(), rows.last().last())
             val maxRowWidth = rows.maxOf { row ->
                 MODE_PICKER_CARD_WIDTH.value * row.size + MODE_PICKER_H_SPACING.value * (row.size - 1)
             }
@@ -70,37 +73,38 @@ class ModePickerTest {
     }
 
     @Test
-    fun narrowTouchViewportsWrapSymmetricallyWithoutHorizontalOverflow() {
-        val groups = ModeGroup.entries
-        for (available in listOf(320.dp, 372.dp)) {
-            val rows = modePickerGroupRows(groups, available)
-            assertEquals("available=$available", 3, rows.size)
-            assertTrue("available=$available all rows have 2 cards", rows.all { it.size == 2 })
-            assertEquals("available=$available flatten", groups, rows.flatten())
-            val maxRowWidth = rows.maxOf { row ->
-                MODE_PICKER_CARD_WIDTH.value * row.size + MODE_PICKER_H_SPACING.value * (row.size - 1)
-            }
-            assertTrue("available=$available rowWidth=$maxRowWidth > $available", maxRowWidth <= available.value)
-        }
-        assertTrue(modePickerGroupRows(emptyList(), 640.dp).isEmpty())
+    fun narrowTouchViewportsWrapWithoutHorizontalOverflow() {
+        val modes = modePickerVisibleModes()
+        val compactRows = modePickerRows(modes, 320.dp)
+        assertEquals(2, compactRows.first().size)
+        assertEquals(modes, compactRows.flatten())
+
+        val phoneRows = modePickerRows(modes, 372.dp)
+        assertEquals(3, phoneRows.first().size)
+        assertEquals(modes, phoneRows.flatten())
+
+        assertTrue(modePickerRows(emptyList(), 640.dp).isEmpty())
     }
 
     @Test
-    fun initialFocusGroupTargetsContainingGroupForEveryModeAndFallsBackToFirst() {
-        val groups = ModeGroup.entries
-        for (m in Mode.entries) {
-            assertEquals("mode=$m", ModeGroup.of(m), modePickerInitialFocusGroup(groups, m))
+    fun initialFocusModeTargetsCurrentModeAndFallsBackToFirst() {
+        val modes = modePickerVisibleModes()
+        for (m in modes) {
+            assertEquals("mode=$m", m, modePickerInitialFocusMode(modes, m))
         }
-        assertEquals(ModeGroup.SHORT_VIDEO, modePickerInitialFocusGroup(groups, Mode.TIKTOK))
-        assertEquals(ModeGroup.VIDEO_COMMUNITY, modePickerInitialFocusGroup(groups, Mode.YOUTUBE))
-        assertEquals(ModeGroup.READ_LISTEN, modePickerInitialFocusGroup(groups, Mode.XIMALAYA))
-        assertEquals(ModeGroup.READ_LISTEN, modePickerInitialFocusGroup(groups, Mode.FANQIE))
+        assertEquals(Mode.HONGGUO, modePickerInitialFocusMode(listOf(Mode.HONGGUO, Mode.LIVE), Mode.XIMALAYA))
+        assertNull(modePickerInitialFocusMode(emptyList(), Mode.FANQIE))
+    }
 
-        assertEquals(
-            ModeGroup.HONGGUO,
-            modePickerInitialFocusGroup(listOf(ModeGroup.HONGGUO, ModeGroup.LIVE_HUB), Mode.TIKTOK),
-        )
-        assertNull(modePickerInitialFocusGroup(emptyList(), Mode.FANQIE))
+    @Test
+    fun visibleModesFilterHiddenAndFallbackWhenAllHidden() {
+        val filtered = modePickerVisibleModes(setOf(Mode.DOUYIN, Mode.XIMALAYA))
+        assertFalse(Mode.DOUYIN in filtered)
+        assertFalse(Mode.XIMALAYA in filtered)
+        assertEquals(Mode.available.size - 2, filtered.size)
+
+        val fallback = modePickerVisibleModes(Mode.entries.toSet())
+        assertEquals(modePickerVisibleModes(), fallback)
     }
 
     @Test

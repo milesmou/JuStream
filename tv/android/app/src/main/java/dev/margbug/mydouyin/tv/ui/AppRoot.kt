@@ -227,23 +227,26 @@ private fun ContentPane(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ overlays
 
-private val modePickerGroupOrder = listOf(
-    ModeGroup.HONGGUO,
-    ModeGroup.VIDEO_COMMUNITY,
-    ModeGroup.VOD_DRAMA,
-    ModeGroup.SHORT_VIDEO,
-    ModeGroup.READ_LISTEN,
-    ModeGroup.LIVE_HUB,
+private val modePickerOrder = listOf(
+    Mode.HONGGUO,
+    Mode.BILI,
+    Mode.RENREN,
+    Mode.TVBOX,
+    Mode.DOUYIN,
+    Mode.FANQIE,
+    Mode.LIVE,
+    Mode.XIMALAYA,
 )
 
-internal val MODE_PICKER_CARD_WIDTH = 148.dp
-internal val MODE_PICKER_CARD_HEIGHT = 124.dp
-internal val MODE_PICKER_SUB_PILL_HEIGHT_TV = 32.dp
-internal val MODE_PICKER_SUB_PILL_HEIGHT_TOUCH = 36.dp
-internal val MODE_PICKER_SUB_PILL_GAP = 6.dp
+internal val MODE_PICKER_CARD_WIDTH = 112.dp
+internal val MODE_PICKER_CARD_HEIGHT = 136.dp
 internal val MODE_PICKER_H_SPACING = 16.dp
 internal val MODE_PICKER_V_SPACING = 14.dp
-internal const val MODE_PICKER_MAX_COLUMNS = 3
+internal const val MODE_PICKER_MAX_COLUMNS = 4
+
+/** Visible modes for the mode picker in JuStream's canonical order. */
+internal fun modePickerVisibleModes(hidden: Set<Mode> = emptySet()): List<Mode> =
+    modePickerOrder.filter { it !in hidden }.ifEmpty { modePickerOrder }
 
 /** Columns per row for the mode picker: fits [availableWidth] without horizontal scrolling, capped at [maxColumns]. */
 internal fun modePickerColumns(
@@ -259,15 +262,15 @@ internal fun modePickerColumns(
     return minOf(count, maxColumns.coerceAtLeast(1), fitting)
 }
 
-/** Splits [groups] into eagerly composed rows so every group card mounts on frame 1 (no off-screen LazyRow, #385). */
-internal fun modePickerGroupRows(groups: List<ModeGroup>, availableWidth: Dp): List<List<ModeGroup>> {
-    val columns = modePickerColumns(availableWidth, groups.size)
-    return if (columns <= 0) emptyList() else groups.chunked(columns)
+/** Splits [modes] into eagerly composed rows so every mode card mounts on frame 1 (no off-screen LazyRow, #385). */
+internal fun modePickerRows(modes: List<Mode>, availableWidth: Dp): List<List<Mode>> {
+    val columns = modePickerColumns(availableWidth, modes.size)
+    return if (columns <= 0) emptyList() else modes.chunked(columns)
 }
 
-/** Initial focus target when opening the mode picker: the group containing [current], else the first group. */
-internal fun modePickerInitialFocusGroup(groups: List<ModeGroup>, current: Mode): ModeGroup? =
-    groups.firstOrNull { current in it.modes } ?: groups.firstOrNull()
+/** Initial focus target when opening the mode picker: [current] if visible, else the first visible mode. */
+internal fun modePickerInitialFocusMode(modes: List<Mode>, current: Mode): Mode? =
+    current.takeIf { it in modes } ?: modes.firstOrNull()
 
 private fun modeStatusText(info: ModeInfo): String = when {
     !info.ready -> "未就绪"
@@ -281,21 +284,15 @@ private fun modeStatusText(info: ModeInfo): String = when {
 private fun ModePickerOverlay(vm: AppViewModel) {
     val isTv = LocalIsTv.current
     val inputMode = LocalInputModeManager.current.inputMode
-    val effectiveHidden = vm.hiddenModes + (Mode.entries.toSet() - Mode.available.toSet())
-    val groups = modePickerGroupOrder.filter { it.visibleModes(effectiveHidden).isNotEmpty() }
-    val requesters = remember(groups) { groups.associateWith { FocusRequester() } }
-    val targetGroup = modePickerInitialFocusGroup(groups, vm.mode)
-    val targetFocus = targetGroup?.let { requesters[it] }
-    val fallbackFocus = groups.firstOrNull()?.let { requesters[it] }
-    val subPillHeight = if (isTv) MODE_PICKER_SUB_PILL_HEIGHT_TV else MODE_PICKER_SUB_PILL_HEIGHT_TOUCH
-    fun pick(m: Mode) {
-        vm.chooseMode(m)
-        vm.intent(UiIntent.ModeChosen)
-    }
+    val modes = modePickerVisibleModes(vm.hiddenModes)
+    val requesters = remember(modes) { modes.associateWith { FocusRequester() } }
+    val targetMode = modePickerInitialFocusMode(modes, vm.mode)
+    val targetFocus = targetMode?.let { requesters[it] }
+    val fallbackFocus = modes.firstOrNull()?.let { requesters[it] }
     OverlayFrame(Color(0xE6000000), { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }) {
         BoxWithConstraints(contentAlignment = Alignment.Center) {
             val padH = if (isTv) 8.dp else 4.dp
-            val rows = modePickerGroupRows(groups, maxWidth - padH * 2)
+            val rows = modePickerRows(modes, maxWidth - padH * 2)
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -312,16 +309,60 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                     rows.forEach { row ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(MODE_PICKER_H_SPACING, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            row.forEach { group ->
-                                ModeGroupTile(
-                                    vm = vm,
-                                    group = group,
-                                    requester = requesters.getValue(group),
-                                    subPillHeight = subPillHeight,
-                                    onPick = ::pick,
-                                )
+                            row.forEach { m ->
+                                val info = vm.modeInfo(m)
+                                val accent = accentOf(m, info)
+                                val isActive = vm.mode == m
+                                CompositionLocalProvider(LocalAccent provides accent) {
+                                    TvSurface(
+                                        onClick = {
+                                            vm.chooseMode(m)
+                                            vm.intent(UiIntent.ModeChosen)
+                                        },
+                                        modifier = Modifier
+                                            .size(width = MODE_PICKER_CARD_WIDTH, height = MODE_PICKER_CARD_HEIGHT)
+                                            .focusRequester(requesters.getValue(m)),
+                                        shape = RoundedCornerShape(16.dp),
+                                        container = if (isActive) accent.copy(alpha = 0.18f) else TvColors.surface,
+                                    ) {
+                                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.Top,
+                                            ) {
+                                                Image(painterResource(m.icon), null, Modifier.size(40.dp))
+                                                if (isActive) {
+                                                    Box(Modifier.size(8.dp).background(accent, CircleShape))
+                                                }
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = info.label,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = TvColors.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = info.name,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TvColors.textDim,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = modeStatusText(info),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (info.signedIn) TvColors.ok else TvColors.textFaint,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -329,7 +370,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
             }
         }
     }
-    if (isTv || inputMode == InputMode.Keyboard) LaunchedEffect(targetGroup, inputMode) {
+    if (isTv || inputMode == InputMode.Keyboard) LaunchedEffect(targetMode, inputMode) {
         if (targetFocus != null) {
             repeat(3) {
                 withFrameNanos { }
@@ -339,136 +380,6 @@ private fun ModePickerOverlay(vm: AppViewModel) {
         if (fallbackFocus != null && fallbackFocus !== targetFocus) {
             withFrameNanos { }
             runCatching { fallbackFocus.requestFocus() }
-        }
-    }
-}
-
-@Composable
-private fun ModeGroupTile(
-    vm: AppViewModel,
-    group: ModeGroup,
-    requester: FocusRequester,
-    subPillHeight: Dp,
-    onPick: (Mode) -> Unit,
-) {
-    val hidden = vm.hiddenModes
-    val visibleModes = group.visibleModes(hidden).ifEmpty { group.modes }
-    val isMulti = visibleModes.size > 1
-    val primary = vm.primaryMode(group)
-    val sibling = group.siblingOf(primary, hidden)
-    val primaryInfo = vm.modeInfo(primary)
-    val accent = accentOf(primary, primaryInfo)
-    val isActiveGroup = vm.mode in visibleModes
-    Column(
-        modifier = Modifier.width(MODE_PICKER_CARD_WIDTH),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CompositionLocalProvider(LocalAccent provides accent) {
-            TvSurface(
-                onClick = { onPick(primary) },
-                modifier = Modifier
-                    .size(width = MODE_PICKER_CARD_WIDTH, height = MODE_PICKER_CARD_HEIGHT)
-                    .focusRequester(requester),
-                shape = RoundedCornerShape(16.dp),
-                container = if (isActiveGroup) accent.copy(alpha = 0.18f) else TvColors.surface,
-            ) {
-                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        if (sibling != null) {
-                            Box(Modifier.size(44.dp)) {
-                                Image(
-                                    painterResource(primary.icon),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(40.dp).align(Alignment.TopStart),
-                                )
-                                Box(
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .size(20.dp)
-                                        .background(TvColors.ground, RoundedCornerShape(6.dp))
-                                        .padding(1.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Image(
-                                        painterResource(sibling.icon),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)),
-                                    )
-                                }
-                            }
-                        } else {
-                            Image(painterResource(primary.icon), null, Modifier.size(40.dp))
-                        }
-                        if (isActiveGroup) {
-                            Box(Modifier.size(8.dp).background(accent, CircleShape))
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = if (isMulti) group.title else primaryInfo.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TvColors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (isMulti) "${primaryInfo.label} · ${primaryInfo.name}" else primaryInfo.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TvColors.textDim,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = modeStatusText(primaryInfo),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (primaryInfo.signedIn) TvColors.ok else TvColors.textFaint,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-        if (isMulti) {
-            Spacer(Modifier.height(MODE_PICKER_SUB_PILL_GAP))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MODE_PICKER_SUB_PILL_GAP),
-            ) {
-                visibleModes.forEach { m ->
-                    val subInfo = vm.modeInfo(m)
-                    val subAccent = accentOf(m, subInfo)
-                    val selected = m == primary
-                    CompositionLocalProvider(LocalAccent provides subAccent) {
-                        TvSurface(
-                            onClick = { onPick(m) },
-                            modifier = Modifier.weight(1f).height(subPillHeight),
-                            shape = RoundedCornerShape(10.dp),
-                            container = if (selected) subAccent.copy(alpha = 0.28f) else TvColors.surfaceHigh,
-                            focusedContainer = if (selected) subAccent.copy(alpha = 0.5f) else TvColors.focusFill,
-                        ) {
-                            Box(
-                                Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = subInfo.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) TvColors.text else TvColors.textDim,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            Spacer(Modifier.height(MODE_PICKER_SUB_PILL_GAP + subPillHeight))
         }
     }
 }

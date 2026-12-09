@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -117,7 +118,7 @@ fun SearchPane(vm: AppViewModel) {
             contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp),
         ) {
             item { Text(if (s.text.isEmpty()) "热搜与最近" else "猜你想搜", style = MaterialTheme.typography.labelMedium, color = TvColors.textDim) }
-            items(candidates, key = { it }) { word ->
+            itemsIndexed(candidates, key = { i, word -> "$word:$i" }) { _, word ->
                 val recent = word in s.suggest.recent
                 PillButton(
                     word,
@@ -164,7 +165,7 @@ private fun LazyListScope.searchResultItems(vm: AppViewModel, submission: Search
                 Text(section.error, style = MaterialTheme.typography.bodySmall, color = TvColors.textFaint)
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 8.dp, horizontal = 6.dp), modifier = Modifier.focusRestorer()) {
-                    items(section.items, key = { "${it.source.id}:${it.id}" }) { card ->
+                    itemsIndexed(section.items, key = { i, card -> "${card.source.id}:${card.id}:$i" }) { _, card ->
                         val aspect = if (card.source.vertical || card.isVertical) Aspect.VERTICAL else card.aspect
                         MediaCardView(card, aspect, onClick = { vm.openCard(card, section.items) }, width = if (aspect == Aspect.LANDSCAPE) 160.dp else 104.dp)
                     }
