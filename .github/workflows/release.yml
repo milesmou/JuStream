@@ -1,0 +1,349 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Create GitHub Release as draft"
+        type: boolean
+        default: false
+      prerelease:
+        description: "Mark GitHub Release as prerelease"
+        type: boolean
+        default: false
+      skip_release:
+        description: "Build and upload workflow artifacts only (skip publishing GitHub Release)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      slug: ${{ steps.meta.outputs.slug }}
+      tag: ${{ steps.meta.outputs.tag }}
+      android_version_code: ${{ steps.meta.outputs.android_version_code }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read and validate version metadata
+        id: meta
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re, sys
+
+          mygo = json.loads(pathlib.Path("mygo.json").read_text(encoding="utf-8"))
+          version = (mygo.get("version") or "").strip()
+          slug = (mygo.get("slug") or "justream").strip()
+          if not version:
+              sys.exit("mygo.json is missing version")
+
+          gradle_text = pathlib.Path("tv/android/app/build.gradle.kts").read_text(encoding="utf-8")
+          m = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+          if not m:
+              sys.exit("Could not find versionName in tv/android/app/build.gradle.kts")
+          android_version = m.group(1).strip()
+          if android_version != version:
+              sys.exit(
+                  f"Version mismatch: mygo.json has {version!r}, "
+                  f"tv/android/app/build.gradle.kts has {android_version!r}"
+              )
+
+          run_number = int(os.environ["GITHUB_RUN_NUMBER"])
+          android_version_code = 100 + run_number
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={version}\n")
+              fh.write(f"slug={slug}\n")
+              fh.write(f"tag=v{version}\n")
+              fh.write(f"android_version_code={android_version_code}\n")
+
+          print(f"Prepared JuStream v{version} (Android versionCode={android_version_code})")
+          PY
+
+  build-windows:
+    name: Build Windows x64
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify Windows updater signing key
+        shell: pwsh
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:MYGO_UPDATER_PRIVATE_KEY)) {
+            throw "Missing secret MYGO_UPDATER_PRIVATE_KEY. Configure it in repository Actions secrets."
+          }
+
+      - name: Build Windows single-file release
+        shell: pwsh
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = Join-Path $PWD 'release-out'
+          go tool mygo build -platform windows/amd64 -skip-installer -o $outDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "go tool mygo build failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Stage Windows release assets
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SLUG: ${{ needs.prepare.outputs.slug }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $winDir = Join-Path $PWD 'release-out\windows-amd64'
+          $stageDir = Join-Path $PWD 'windows-stage'
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+          $exePath = Join-Path $winDir 'JuStream.exe'
+          if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+            throw "Missing built executable: $exePath"
+          }
+
+          $zipName = "$($env:SLUG)-$($env:VERSION)-windows-x64.zip"
+          Compress-Archive -Path $exePath -DestinationPath (Join-Path $stageDir $zipName) -CompressionLevel Optimal -Force
+
+          $tarName = "$($env:SLUG)-$($env:VERSION)-windows-amd64.tar.gz"
+          $manifestName = 'update-windows-amd64.json'
+          foreach ($name in @($tarName, $manifestName)) {
+            $src = Join-Path $winDir $name
+            if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+              throw "Missing expected release artifact: $src"
+            }
+            Copy-Item -LiteralPath $src -Destination (Join-Path $stageDir $name)
+          }
+
+          Get-ChildItem -LiteralPath $winDir -Filter '*.delta' -File | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $stageDir $_.Name)
+          }
+
+          Get-ChildItem -LiteralPath $stageDir -File | Format-Table Name, Length -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          path: windows-stage/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-android-tv:
+    name: Build Android TV arm64-v8a
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify Android signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "${ANDROID_KEYSTORE_BASE64}" ]] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [[ -n "${ANDROID_KEYSTORE_PASSWORD}" ]] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [[ -n "${ANDROID_KEY_ALIAS}" ]] || missing+=(ANDROID_KEY_ALIAS)
+          [[ -n "${ANDROID_KEY_PASSWORD}" ]] || missing+=(ANDROID_KEY_PASSWORD)
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::error::Missing Android signing secret(s): ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Prepare Android SDK licenses and NDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [[ -n "$SDKMANAGER" && -x "$SDKMANAGER" ]]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            if [[ ! -d "$SDK_ROOT/ndk" ]] || [[ -z "$(ls -A "$SDK_ROOT/ndk" 2>/dev/null || true)" ]]; then
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "ndk;27.2.12479018"
+            fi
+          fi
+
+          NDK_DIR="$(ls -d "$SDK_ROOT"/ndk/*/ 2>/dev/null | sort -V | tail -1 || true)"
+          NDK_DIR="${NDK_DIR%/}"
+          [[ -d "$NDK_DIR" ]] || { echo "::error::Android NDK not found under $SDK_ROOT/ndk"; exit 1; }
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using ANDROID_HOME=$SDK_ROOT, ANDROID_NDK_HOME=$NDK_DIR"
+
+      - name: Restore Android release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > tv/android/android-release.jks
+          cat > tv/android/keystore.properties <<EOF
+          storeFile=android-release.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Build Android TV Go core (arm64-v8a)
+        run: ./scripts/build-android-tv-core.sh
+
+      - name: Assemble signed Android TV release APK
+        env:
+          ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.android_version_code }}
+        run: |
+          set -euo pipefail
+          cd tv/android
+          ./gradlew --console=plain -PversionCode="${ANDROID_VERSION_CODE}" assembleRelease
+
+      - name: Stage Android TV release asset
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SLUG: ${{ needs.prepare.outputs.slug }}
+        run: |
+          set -euo pipefail
+          out="tv/android/app/build/outputs/apk/release"
+          if ls "$out"/*-unsigned.apk >/dev/null 2>&1; then
+            echo "::error::Release APK is unsigned"
+            exit 1
+          fi
+          apk="$out/app-release.apk"
+          [[ -f "$apk" ]] || { echo "::error::Missing $apk"; exit 1; }
+          mkdir -p android-stage
+          name="${SLUG}-tv-${VERSION}-arm64-v8a.apk"
+          cp "$apk" "android-stage/$name"
+          ls -lh "android-stage/$name"
+
+      - name: Clean up keystore files
+        if: always()
+        run: rm -f tv/android/android-release.jks tv/android/keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-tv-assets
+          path: android-stage/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build-windows, build-android-tv]
+    if: ${{ !inputs.skip_release }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-assets
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-tv-assets
+          path: release-assets
+
+      - name: Generate SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          rm -f SHA256SUMS
+          LC_ALL=C sha256sum $(ls -1 | sort) > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 - CHANGELOG.md "$VERSION" > release-notes.md <<'PY'
+          import pathlib, re, sys
+
+          changelog_path = pathlib.Path(sys.argv[1])
+          version = sys.argv[2]
+          text = changelog_path.read_text(encoding="utf-8") if changelog_path.exists() else ""
+          m = re.search(rf'^##\s+\[?v?{re.escape(version)}\]?.*?\n(.*?)(?=^##\s+|\Z)', text, re.M | re.S)
+          body = m.group(1).strip() if m else f"JuStream v{version}"
+          print(body)
+          PY
+          cat release-notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          DRAFT: ${{ inputs.draft }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG..."
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber release-assets/*
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file release-notes.md
+          else
+            echo "Creating release $TAG..."
+            flags=(--target "$GITHUB_SHA" --title "JuStream ${TAG}" --notes-file release-notes.md)
+            [[ "$DRAFT" == "true" ]] && flags+=(--draft)
+            [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" "${flags[@]}" release-assets/*
+          fi
+
+      - name: Write workflow summary
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          ANDROID_VERSION_CODE: ${{ needs.prepare.outputs.android_version_code }}
+        run: |
+          {
+            echo "## JuStream ${TAG} Release Summary"
+            echo ""
+            echo "- **Version**: \`${VERSION}\`"
+            echo "- **Android versionCode**: \`${ANDROID_VERSION_CODE}\`"
+            echo "- **Commit**: \`${GITHUB_SHA}\`"
+            echo ""
+            echo "### Published Assets"
+            echo '```'
+            cat release-assets/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

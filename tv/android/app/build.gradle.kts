@@ -30,6 +30,14 @@ if (api22) {
 }
 
 val firstVersionCode = 1
+val explicitVersionCode = providers.gradleProperty("versionCode")
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?.let { raw ->
+        raw.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }
+            ?: throw GradleException("Invalid Android versionCode property: $raw")
+    }
 
 abstract class ApkVersionCounter : BuildService<ApkVersionCounter.Parameters>, AutoCloseable {
     interface Parameters : BuildServiceParameters {
@@ -77,6 +85,12 @@ val apkTasks = mutableSetOf<String>()
 val versionCodes = mutableMapOf<String, Int>()
 androidComponents.onVariants { variant ->
     val taskPath = project.path + ":package" + variant.name.replaceFirstChar { it.uppercaseChar() }
+    if (explicitVersionCode != null) {
+        variant.outputs.forEach { output ->
+            output.versionCode.set(explicitVersionCode)
+        }
+        return@onVariants
+    }
     apkTasks += taskPath
     variant.outputs.forEach { output ->
         output.versionCode.set(providers.provider { versionCodes[taskPath] ?: firstVersionCode })
@@ -92,6 +106,10 @@ androidComponents.onVariants { variant ->
 // Reserve once for each APK in the actual task graph, after dry runs and
 // compilation-only invocations have been ruled out.
 gradle.taskGraph.whenReady {
+    if (explicitVersionCode != null) {
+        logger.lifecycle("Using explicit Android versionCode $explicitVersionCode")
+        return@whenReady
+    }
     val packaging = allTasks.map { it.path }.filter { it in apkTasks }
     if (!gradle.startParameter.isDryRun && packaging.isNotEmpty()) {
         packaging.zip(apkCounter.get().reserve(packaging.size, firstVersionCode)).forEach { (path, code) ->
@@ -113,7 +131,7 @@ android {
         minSdk = if (api22) 22 else 23
         if (api22) applicationIdSuffix = ".legacy"
         targetSdk = 35
-        versionCode = firstVersionCode
+        versionCode = explicitVersionCode ?: firstVersionCode
         versionName = "0.1.5" + if (api22) "-api22" else ""
         // Package arm64-v8a only.
         ndk {
