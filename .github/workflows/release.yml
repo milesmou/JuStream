@@ -59,7 +59,7 @@ jobs:
               )
 
           run_number = int(os.environ["GITHUB_RUN_NUMBER"])
-          android_version_code = 100 + run_number
+          android_version_code = 100000 + run_number
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"version={version}\n")
