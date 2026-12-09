@@ -153,7 +153,7 @@ jobs:
   build-macos:
     name: Build macOS arm64
     needs: prepare
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -173,7 +173,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build macOS arm64 release
+      - name: Cross-compile macOS arm64 release
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -181,7 +181,7 @@ jobs:
         run: |
           set -euo pipefail
           export MYGO_UPDATER_PRIVATE_KEY="$(printf '%s' "$MYGO_UPDATER_PRIVATE_KEY" | tr -d '\r\n')"
-          go tool mygo build -platform darwin/arm64 -o "$PWD/release-out"
+          go tool mygo build -platform darwin/arm64 -skip-dmg -o "$PWD/release-out"
 
       - name: Stage macOS release assets
         env:
@@ -194,7 +194,6 @@ jobs:
           mkdir -p "$stage_dir"
 
           for name in \
-            "${SLUG}-${VERSION}-darwin-arm64.dmg" \
             "${SLUG}-${VERSION}-darwin-arm64.tar.gz" \
             "update-darwin-arm64.json"
           do
