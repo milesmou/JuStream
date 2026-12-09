@@ -150,6 +150,77 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build-macos:
+    name: Build macOS arm64
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify updater signing key
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          if [[ -z "${MYGO_UPDATER_PRIVATE_KEY//[[:space:]]/}" ]]; then
+            echo "::error::Missing secret MYGO_UPDATER_PRIVATE_KEY. Configure it in repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Build macOS arm64 release
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export MYGO_UPDATER_PRIVATE_KEY="$(printf '%s' "$MYGO_UPDATER_PRIVATE_KEY" | tr -d '\r\n')"
+          go tool mygo build -platform darwin/arm64 -o "$PWD/release-out"
+
+      - name: Stage macOS release assets
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SLUG: ${{ needs.prepare.outputs.slug }}
+        run: |
+          set -euo pipefail
+          mac_dir="$PWD/release-out/darwin-arm64"
+          stage_dir="$PWD/macos-stage"
+          mkdir -p "$stage_dir"
+
+          for name in \
+            "${SLUG}-${VERSION}-darwin-arm64.dmg" \
+            "${SLUG}-${VERSION}-darwin-arm64.tar.gz" \
+            "update-darwin-arm64.json"
+          do
+            src="$mac_dir/$name"
+            [[ -f "$src" ]] || { echo "::error::Missing expected release artifact: $src"; exit 1; }
+            cp "$src" "$stage_dir/$name"
+          done
+
+          if [[ -f "$mac_dir/install.sh" ]]; then
+            cp "$mac_dir/install.sh" "$stage_dir/install.sh"
+          fi
+
+          shopt -s nullglob
+          for delta in "$mac_dir"/*.delta; do
+            cp "$delta" "$stage_dir/$(basename "$delta")"
+          done
+
+          ls -lh "$stage_dir"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-assets
+          path: macos-stage/*
+          if-no-files-found: error
+          retention-days: 7
+
   build-android-tv:
     name: Build Android TV arm64-v8a
     needs: prepare
@@ -270,7 +341,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [prepare, build-windows, build-android-tv]
+    needs: [prepare, build-windows, build-macos, build-android-tv]
     if: ${{ !inputs.skip_release }}
     runs-on: ubuntu-latest
     steps:
@@ -279,6 +350,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: windows-assets
+          path: release-assets
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-assets
           path: release-assets
 
       - uses: actions/download-artifact@v8
