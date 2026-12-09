@@ -257,7 +257,6 @@ type fixedKey struct{ name, what string }
 // macOS): 切换模式, 置顶, 透明度 and 缩放.
 var windowKeys = []keyCombo{
 	{ui.Cmd, ui.Key1}, {ui.Cmd, ui.Key2}, {ui.Cmd, ui.Key3}, {ui.Cmd, ui.Key4}, {ui.Cmd, ui.Key5}, {ui.Cmd, ui.Key6}, {ui.Cmd, ui.Key7}, {ui.Cmd, ui.Key8}, {ui.Cmd, ui.Key9},
-	{ui.Cmd | ui.Shift, ui.Key0},
 	{ui.Cmd | ui.Shift, ui.KeyT}, {ui.Cmd | ui.Shift, ui.KeyBracketLeft}, {ui.Cmd | ui.Shift, ui.KeyBracketRight},
 	{ui.Cmd, ui.KeyEqual}, {ui.Cmd | ui.Shift, ui.KeyEqual}, {ui.Cmd, ui.KeyMinus}, {ui.Cmd, ui.Key0},
 }
@@ -304,6 +303,12 @@ var keyGroups = []struct {
 		{"↑ / ↓  或  W / S", "上一个/下一个（红果：上一集/下一集，刷剧里换一部或换一集）"},
 		{"?", "快捷键列表"},
 	}, []keyActionID{actPlayPause, actSeekBack, actSeekForward, actClear, actFullscreen, actTheater, actVolumeUp, actVolumeDown, actSpeedUp, actSpeedDown, actSpeedReset, actRotateVideo, actResetRotation}},
+	{"窗口", []fixedKey{
+		{onOff(runtime.GOOS == "darwin", "⌘1 / ⌘2 / ⌘3 / ⌘4 / ⌘5 / ⌘6", "Ctrl + 1 / 2 / 3 / 4 / 5 / 6"), "切换红果短剧 / 视频社区 / 影视剧集 / 短视频 / 阅读听书 / 聚合直播（同组再按切换子频道）"},
+		{pinKeyName, "窗口置顶"},
+		{seeThroughKeyName, "置顶窗口和小窗更不透明 / 更透明（会先置顶）"},
+		{zoomKeyName, "放大 / 缩小 / 还原界面"},
+	}, []keyActionID{actCycleMode, actSplit, actBoss, actStealth}},
 	{"抖音", nil, []keyActionID{actLike, actComments, actCollect, actAuthor, actFollow, actLater, actDownload, actAutoNext, actDanmaku, actNotInterested, actRecommend}},
 	{"本地视频", nil, []keyActionID{actLocalCategory, actLocalTrash}},
 	{"红果短剧", nil, []keyActionID{actHGComments, actHGNextDrama, actHGFavorite, actHGEpisodes, actHGSeason, actHGDownload}},

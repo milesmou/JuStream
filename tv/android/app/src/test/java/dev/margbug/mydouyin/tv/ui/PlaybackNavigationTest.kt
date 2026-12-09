@@ -18,7 +18,7 @@ class PlaybackNavigationTest {
         assertEquals(Mode.BILI, startupMode(null, Mode.BILI, available))
         assertEquals(Mode.BILI, startupMode("unknown", Mode.BILI, available))
         assertEquals(Mode.BILI, startupMode("tiktok", Mode.BILI, available))
-        assertEquals(Mode.HONGGUO, startupMode("unknown", Mode.TIKTOK, available))
+        assertEquals(Mode.TVBOX, startupMode("unknown", Mode.TIKTOK, available))
     }
 
     @Test

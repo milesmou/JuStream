@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.2.99-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.0-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.2.99`（commit [`1d5433b`](https://github.com/margbug01/MyDouyin/commit/1d5433b579277538240d6c203fc7e99054d93863)，2026-12-09，选择性合入）
+- **对齐基线版本**：`v0.3.0`（commit [`65ae474`](https://github.com/margbug01/MyDouyin/commit/65ae474a94aaa23c75429c8c3797e6142a470c96)，2026-12-09，选择性合入）
 
-- **最近同步**：合入上游 [v0.2.99](https://github.com/margbug01/MyDouyin/tree/v0.2.99) 的喜马拉雅模式（桌面端、Android TV 与 CLI）、桌面端 CLI 唤起与无焦点控播、Windows 后台 GPU 省电/抖音重开防卡死/MP4 拆轨断点续传/弹窗避让三键、抖音双击空格点赞与代理分块缓存加速、聚合直播 300% 音量增益、红果片尾排空/发现热度/漫剧推荐与上新筛选/TV 相关作品、B 站多账号借用大会员高清流/快捷键同步/播放列表、番茄自动阅读/云端进度双向同步/TV 账号登录与伴侣同步、MyTV MKV 多音轨与内嵌字幕及 Android TV 短视频舞台、双行模式切换与 5G 伴侣发现修复。按 JuStream 频道顺序追加喜马拉雅，上游 Windows ARM64 构建与发布配置、官网页面、发布版本号、已下线频道入口和英文 README 不合入。
+- **最近同步**：合入上游 [v0.3.0](https://github.com/margbug01/MyDouyin/tree/v0.3.0) 的桌面端与 Android TV 分组模式切换、桌面端 7 分类设置与 Android TV 分类设置及平台显隐管理、B 站 Cookie 导入与内置 WebView 登录、红果相关作品与原著/漫剧联动及播放页简介内联、番茄跨设备云端进度同步与自动阅读提速、喜马拉雅云端历史同步与我的/历史入口、Android TV `PackageInstaller.Session` 更新安装与移动端全屏状态栏适配、抖音防验证重试风暴、低带宽与 B 站 DASH 超时降级、客厅伴侣固定默认端口 `43220`、Windows 窗口三键热区修复及红果清屏弹幕开关修复。保留 JuStream 品牌与发布版本号、已下线频道取舍、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏与模式切换布局，上游 `PROGRESS.md` 与 `mygo.json` 版本变更不合入。
 
 ## 本仓库改动记录
 
