@@ -18,11 +18,11 @@
 ## 本仓库改动记录
 
 - **品牌与图标**：中文名改为 **聚合视频（JuStream）**，Windows 可执行文件命名为 `JuStream.exe`。重设计桌面端、托盘与 Android TV 应用图标及电视横幅，各内容模式保留独立图标。
-- **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）与 **Android TV `arm64-v8a` 单包**。
+- **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）与 **Android TV `arm64-v8a` 单包**，Android TV 开启 `jniLibs.useLegacyPackaging = true` 压缩存储原生库以减小 APK 体积。
 - **更新检测源切换**：Windows 与 Android TV 从本仓库 GitHub Releases（`milesmou/JuStream`）检查并下载更新，依次尝试 `gh-proxy.com`、`ghproxy.net` 和 GitHub 直连。每条线路最多等待响应头 3 秒。
 - **内容模式**：Windows 与 Android TV 已下线 YouTube 和 TikTok，默认打开第一个频道（红果），旧的或已下线的启动模式设置会回退到首个可见频道。
 - **Windows 导航栏**：左侧导航嵌入页面，使用固定宽度的窄栏，图标下方显示菜单名称。「下载列表」统一简写为「下载」，移除红果与抖音的「引力场」入口（红果默认进入「发现」，抖音默认进入「精选」）。
 - **Windows 频道切换**：移除播放时由鼠标停在窗口左边缘触发的频道浮窗。主页模式菜单和频道设置统一使用短名，默认顺序为红果、B站、人人、TV、抖音、番茄、聚合直播、喜马拉雅。
 - **Windows 红果选季与选集**：选季每组最多 10 季，季按钮与集按钮样式一致。播放页的选季、选集列表居中排列，中间的横线与列表等宽。
-- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板按本仓库频道顺序展示。
+- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板按本仓库频道顺序展示、移除顶部标题文字并将频道卡片居中显示。
 - **Android 版本**：包名为 `com.tv.justream`，版本名从 `0.1.0` 开始。Gradle 打包 APK 时从 `versionCode 1` 起逐包分配版本码，计数保存在本地 `tv/android/.apk-version-code`。发布打包应沿用同一个计数文件。

@@ -158,8 +158,8 @@ android {
     }
 
     packaging {
-        // Before API 23 the package installer extracts the 16 KB-aligned Go core.
-        jniLibs.useLegacyPackaging = api22
+        // Compress native libraries in the APK to keep the sideloadable APK compact.
+        jniLibs.useLegacyPackaging = true
     }
 
     testOptions {

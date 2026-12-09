@@ -273,9 +273,8 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                     .pointerInput(Unit) { detectTapGestures {} }
                     .padding(horizontal = padH, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Text("切换模式", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
-                Text("模式会记住各自的浏览位置", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
                 Column(
                     modifier = if (targetFocus != null) Modifier.focusRestorer(targetFocus) else Modifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -283,7 +282,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
                 ) {
                     rows.forEach { row ->
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(MODE_PICKER_H_SPACING),
+                            horizontalArrangement = Arrangement.spacedBy(MODE_PICKER_H_SPACING, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             row.forEach { m ->
