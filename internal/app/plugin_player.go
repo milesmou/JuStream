@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -27,7 +30,40 @@ const (
 	pluginPlayerFirstEpisodeBatch = 48
 	pluginPlayerSaveEvery         = 5 * time.Second
 	pluginResolvedLineTTL         = 50 * time.Second
+	pluginLiveOpenAttemptTimeout  = 12 * time.Second
 )
+
+var (
+	pluginDirectClientOnce sync.Once
+	pluginDirectClientInst *http.Client
+)
+
+func pluginDirectMediaClient() *http.Client {
+	pluginDirectClientOnce.Do(func() {
+		tr := &http.Transport{
+			Proxy: nil,
+			DialContext: (&net.Dialer{
+				Timeout:   2500 * time.Millisecond,
+				KeepAlive: 30 * time.Second,
+			}).DialContext,
+			ResponseHeaderTimeout: 5 * time.Second,
+			MaxIdleConns:          32,
+			MaxIdleConnsPerHost:   16,
+			IdleConnTimeout:       60 * time.Second,
+		}
+		pluginDirectClientInst = &http.Client{Transport: tr}
+	})
+	return pluginDirectClientInst
+}
+
+// Live audio has no overall request timeout. A caller-provided direct client
+// can supply plugin-specific request handling.
+func pluginLiveStreamClients(base *http.Client) []*http.Client {
+	if base == nil || base == pluginDirectMediaClient() {
+		return []*http.Client{pluginDirectMediaClient()}
+	}
+	return []*http.Client{base, pluginDirectMediaClient()}
+}
 
 var pluginPlayerSpeeds = []float64{2, 1.5, 1.25, 1, 0.75, 0.5}
 
@@ -62,21 +98,21 @@ type pluginPlayer struct {
 	failedLines      map[string]bool
 	autoRetried      bool
 	pl               players
-	loading     bool
-	status      string
-	cancel      context.CancelFunc
-	loadGen     int
-	errMsg      string
-	paused      bool
-	resume      time.Duration
-	lastAt      time.Duration
-	knownDur    time.Duration
-	seekTo      time.Duration
-	seeking     bool
-	seekWait    seekWait
-	finished    bool
-	dragging    bool
-	dragAt      float32
+	loading          bool
+	status           string
+	cancel           context.CancelFunc
+	loadGen          int
+	errMsg           string
+	paused           bool
+	resume           time.Duration
+	lastAt           time.Duration
+	knownDur         time.Duration
+	seekTo           time.Duration
+	seeking          bool
+	seekWait         seekWait
+	finished         bool
+	dragging         bool
+	dragAt           float32
 
 	hud            hgStageHUD
 	lineOpen       bool
@@ -106,30 +142,38 @@ type pluginAudioPlayer struct {
 	m *media.Music
 }
 
-func (p *pluginAudioPlayer) Play()                       { p.m.Play() }
-func (p *pluginAudioPlayer) Pause()                      { p.m.Pause() }
-func (p *pluginAudioPlayer) Playing() bool               { return p.m.Playing() }
-func (p *pluginAudioPlayer) Close()                      { p.m.Close() }
-func (p *pluginAudioPlayer) Err() error                  { return p.m.Err() }
-func (p *pluginAudioPlayer) Size() (int, int)            { return 0, 0 }
-func (p *pluginAudioPlayer) Position() time.Duration     { return p.m.Position() }
-func (p *pluginAudioPlayer) Duration() time.Duration     { return p.m.Duration() }
-func (p *pluginAudioPlayer) Seeking() bool               { return false }
-func (p *pluginAudioPlayer) Seek(d time.Duration)        { p.m.Seek(d) }
-func (p *pluginAudioPlayer) SetVolume(v float64)         { p.m.SetVolume(v) }
-func (p *pluginAudioPlayer) SetMuted(muted bool)         { p.m.SetMuted(muted) }
-func (p *pluginAudioPlayer) SetSpeed(rate float64)       { p.m.SetSpeed(rate) }
-func (p *pluginAudioPlayer) SetLoudnessNorm(on bool)     { p.m.SetLoudnessNorm(on) }
-func (p *pluginAudioPlayer) Ended() bool                 { return p.m.Ended() }
+func (p *pluginAudioPlayer) Play()                   { p.m.Play() }
+func (p *pluginAudioPlayer) Pause()                  { p.m.Pause() }
+func (p *pluginAudioPlayer) Playing() bool           { return p.m.Playing() }
+func (p *pluginAudioPlayer) Close()                  { p.m.Close() }
+func (p *pluginAudioPlayer) Err() error              { return p.m.Err() }
+func (p *pluginAudioPlayer) Size() (int, int)        { return 0, 0 }
+func (p *pluginAudioPlayer) Position() time.Duration { return p.m.Position() }
+func (p *pluginAudioPlayer) Duration() time.Duration { return p.m.Duration() }
+func (p *pluginAudioPlayer) Seeking() bool           { return false }
+func (p *pluginAudioPlayer) Seek(d time.Duration)    { p.m.Seek(d) }
+func (p *pluginAudioPlayer) SetVolume(v float64)     { p.m.SetVolume(v) }
+func (p *pluginAudioPlayer) SetMuted(muted bool)     { p.m.SetMuted(muted) }
+func (p *pluginAudioPlayer) SetSpeed(rate float64)   { p.m.SetSpeed(rate) }
+func (p *pluginAudioPlayer) SetLoudnessNorm(on bool) { p.m.SetLoudnessNorm(on) }
+func (p *pluginAudioPlayer) Ended() bool             { return p.m.Ended() }
 
 func isPluginAudioPlayer(vp videoPlayer) bool {
 	_, ok := vp.(*pluginAudioPlayer)
 	return ok
 }
 
-func openPluginAudioPlayers(ctx context.Context, rawURL string, opts media.StreamOptions) (players, error) {
+func openPluginAudioPlayers(ctx context.Context, rawURL string, live bool, opts media.StreamOptions) (players, error) {
 	opts.LoudnessNorm = loudnessNormNow.Load()
-	m, err := media.OpenAudio(ctx, rawURL, opts)
+	var (
+		m   *media.Music
+		err error
+	)
+	if live {
+		m, err = media.OpenLiveAudio(ctx, rawURL, opts)
+	} else {
+		m, err = media.OpenAudio(ctx, rawURL, opts)
+	}
 	if err != nil {
 		return players{}, err
 	}
@@ -153,17 +197,48 @@ func (a *app) openPluginResolvedStream(
 	}
 	live := isLive || plugin.IsLiveURLKind(urlKind)
 	audioOnly := plugin.IsAudioURLKind(urlKind) || (live && isAudioCard)
+	if live {
+		var lastErr error
+		for _, cl := range pluginLiveStreamClients(opts.Client) {
+			if ctx.Err() != nil {
+				return players{}, ctx.Err()
+			}
+			attemptCtx, attemptCancel := context.WithTimeout(ctx, pluginLiveOpenAttemptTimeout)
+			attemptOpts := opts
+			attemptOpts.Client = cl
+			var (
+				pl  players
+				err error
+			)
+			if audioOnly {
+				pl, err = openPluginAudioPlayers(attemptCtx, rawURL, true, attemptOpts)
+				if err != nil && runtime.GOOS != "darwin" && attemptCtx.Err() == nil && ctx.Err() == nil {
+					// Fallback for platforms where IMFSourceReader cannot demux a
+					// redirected live HLS playlist (.m3u8 on Windows).
+					pl, err = openStreamPlayers(attemptCtx, rawURL, attemptOpts, native, false)
+				}
+			} else {
+				pl, err = openStreamPlayers(attemptCtx, rawURL, attemptOpts, native, false)
+			}
+			attemptCancel()
+			if err == nil {
+				return pl, nil
+			}
+			lastErr = err
+		}
+		return players{}, lastErr
+	}
 	if audioOnly {
-		pl, err := openPluginAudioPlayers(ctx, rawURL, opts)
+		pl, err := openPluginAudioPlayers(ctx, rawURL, false, opts)
 		if err == nil || ctx.Err() != nil {
 			return pl, err
 		}
+		if runtime.GOOS == "darwin" {
+			return players{}, err
+		}
 		// Fallback for platforms where media.OpenAudio cannot demux a redirected
 		// playlist (e.g. HLS .m3u8 on Windows IMFSourceReader).
-		return openStreamPlayers(ctx, rawURL, opts, native, !live)
-	}
-	if live {
-		return openStreamPlayers(ctx, rawURL, opts, native, false)
+		return openStreamPlayers(ctx, rawURL, opts, native, true)
 	}
 	return a.openHGStreamDefault(ctx, rawURL, opts, native)
 }
@@ -1324,9 +1399,13 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 					triedURL := strings.TrimSpace(stream.StreamURL)
 					triedProv := strings.TrimSpace(stream.ProviderID)
 					triedLbl := strings.TrimSpace(stream.Label)
+					maxAttempts := 4
+					if stream.IsLiveStream() || isAudioCard {
+						maxAttempts = 6
+					}
 					attempts := 0
 					for _, ln := range stream.Lines {
-						if ctx.Err() != nil || attempts >= 4 {
+						if ctx.Err() != nil || attempts >= maxAttempts {
 							break
 						}
 						if triedProv != "" && strings.EqualFold(strings.TrimSpace(ln.ProviderID), triedProv) && ln.ResolveRequired {
@@ -2567,7 +2646,7 @@ func (a *app) pluginAudioStageCard(c *ui.Context, p *pluginApp, pl *pluginPlayer
 				if bmp != nil {
 					ui.Image(c, bmp).Fill().Fit(ui.Cover).PassThrough()
 				} else {
-					ui.Icon(c, iconLive).Size(40, 40).TextColor(ui.Hex("#38BDF8")).PassThrough()
+					renderRadioProceduralCover(c, prefix+"-stage-art", card, 84, true)
 				}
 			})
 
@@ -2597,7 +2676,7 @@ func (a *app) pluginAudioStageCard(c *ui.Context, p *pluginApp, pl *pluginPlayer
 			}
 
 			if len(card.Genres) > 0 {
-				ui.Row(c.Key(prefix+"-audio-tags")).Gap(6).Justify(ui.Center).Wrap().PassThrough().Children(func() {
+				ui.Row(c.Key(prefix + "-audio-tags")).Gap(6).Justify(ui.Center).Wrap().PassThrough().Children(func() {
 					for i, g := range card.Genres[:min(3, len(card.Genres))] {
 						ui.Row(c.Key(fmt.Sprintf("%s-audio-tag:%d", prefix, i))).Height(21).PaddingX(8).Radius(6).
 							AlignItems(ui.Center).Background(ui.RGBA(255, 255, 255, 0.09)).PassThrough().Children(func() {

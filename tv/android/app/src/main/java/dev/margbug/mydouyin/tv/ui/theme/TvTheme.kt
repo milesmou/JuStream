@@ -30,14 +30,23 @@ object TvDims {
 object TvColors {
     val ground = Color.Black
     val surface = Color(0xFF111114)
-    val surfaceHigh = Color(0xFF2D2E38)
-    val focusBorder = Color.White
-    val focusFill = Color(0xFF3A3A44)
+    val surfaceHigh = Color(0xFF1C1C21)
     val text = Color(0xFFF5F5F7)
     val textDim = Color(0xFFA1A1AA)
     val textFaint = Color(0xFF71717A)
     val danger = Color(0xFFFF453A)
     val ok = Color(0xFF30D158)
+
+    /**
+     * The focused item, told apart from across the room on a dark screen (#311): a white ring, as the mode's
+     * accent (红果's red, MyTV's violet) is too dark on black, and a fill well above every resting surface.
+     * Selected (a tab, the current episode) keeps the accent tint and never gets the ring.
+     */
+    val focusRing = Color.White
+    val focusFill = Color(0xFF4E4E5E)
+    val focusPillFill = Color(0xFFF5F5F7)
+    val focusPillText = Color(0xFF0B0B0E)
+    val focusInnerScrim = Color(0xCC000000)
 }
 
 val LocalAccent = staticCompositionLocalOf { Color(Mode.TVBOX.fallbackAccent) }

@@ -120,6 +120,7 @@ type Server struct {
 	tokenGenerated bool
 	log            *log.Logger
 
+	httpClient  *http.Client
 	settings    *settingsStore
 	hubLog      *hub.Log
 	plugins     *plugin.Registry
@@ -211,12 +212,14 @@ func New(cfg Config) (*Server, error) {
 		adminToken:     token,
 		tokenGenerated: generated,
 		log:            logger,
-		settings:       settings,
-		hubLog:         hubLog,
-		plugins:        reg,
-		ownsPlugins:    ownsPlugins,
-		tvbox:          tvb,
-		accounts:       accts,
+
+		httpClient:  outboundHTTP,
+		settings:    settings,
+		hubLog:      hubLog,
+		plugins:     reg,
+		ownsPlugins: ownsPlugins,
+		tvbox:       tvb,
+		accounts:    accts,
 	}
 	s.syncPluginSources()
 	return s, nil

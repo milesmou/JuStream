@@ -235,8 +235,8 @@ class TvNavigationAndModalTest {
         }
         pumpFrames()
 
-        // 1. Open PhoneRemoteModal from the rail.
-        composeRule.onNodeWithText("手机扫码助手").performClick()
+        // 1. Open PhoneRemoteModal from the rail state.
+        composeRule.runOnIdle { vm.openPhoneRemote() }
         pumpFrames()
         assertEquals(ModalKind.PHONE_REMOTE, (vm.remote as? RemoteState.Modal)?.kind)
         composeRule.onNode(hasText("关闭") and hasClickAction()).assertIsFocused()
@@ -284,7 +284,7 @@ class TvNavigationAndModalTest {
     }
 
     @Test
-    fun companionManualPadClosesOnBackBeforeReturningToRail() {
+    fun companionManualPadClosesOnBackBeforeReturningToSettings() {
         val vm = createReadyVm()
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
@@ -295,7 +295,7 @@ class TvNavigationAndModalTest {
         }
         pumpFrames()
 
-        composeRule.onNodeWithText("桌面伴侣").performClick()
+        composeRule.runOnIdle { vm.openCompanionSettings() }
         pumpFrames()
         assertEquals(Page.COMPANION, vm.page)
         assertEquals(RemoteState.BrowseContent, vm.remote)
@@ -312,10 +312,11 @@ class TvNavigationAndModalTest {
         assertEquals(RemoteState.BrowseContent, vm.remote)
         composeRule.onNodeWithText("手动输入电脑地址").assertDoesNotExist()
 
-        // Second Back returns focus to the left rail.
+        // Second Back returns to the settings page that opens CompanionPane.
         composeRule.runOnIdle { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }
         pumpFrames()
-        assertEquals(RemoteState.BrowseRail, vm.remote)
+        assertEquals(Page.SETTINGS, vm.page)
+        assertEquals(RemoteState.BrowseContent, vm.remote)
     }
 
     @Test

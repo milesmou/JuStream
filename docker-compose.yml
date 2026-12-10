@@ -1,6 +1,11 @@
 services:
   mydouyin-companion:
-    build: .
+    build:
+      context: .
+      # To use mirrors when building from source, uncomment these arguments:
+      # args:
+      #   GOPROXY: https://goproxy.cn,direct
+      #   APT_MIRROR: mirrors.tuna.tsinghua.edu.cn
     image: mydouyin-companion:latest
     container_name: mydouyin-companion
     restart: unless-stopped

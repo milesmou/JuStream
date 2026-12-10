@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.margbug.mydouyin.tv.ui.theme.TvIcons
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -146,9 +151,18 @@ private fun RailItem(
     onClick: () -> Unit,
 ) {
     val accent = LocalAccent.current
+    var focused by remember { mutableStateOf(false) }
+    val itemInk = when {
+        focused -> Color.White
+        selected -> accent
+        else -> TvColors.text
+    }
     TvSurface(
         onClick = onClick,
-        onFocus = onFocus,
+        onFocus = {
+            focused = it
+            onFocus?.invoke(it)
+        },
         onPointerClick = afterPointerClick?.let { afterClick ->
             {
                 onClick()
@@ -159,7 +173,8 @@ private fun RailItem(
             .semantics { if (description != null) contentDescription = description },
         shape = RoundedCornerShape(10.dp),
         container = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
-        focusedContainer = if (selected) accent.copy(alpha = 0.4f) else TvColors.focusFill,
+        focusedContainer = if (selected) accent.copy(alpha = 0.5f) else TvColors.focusFill,
+        focusScale = 1.0f,
     ) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = if (icon == null) 44.dp else 54.dp)
@@ -169,13 +184,14 @@ private fun RailItem(
         ) {
             if (icon != null) {
                 Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    Image(icon, null, colorFilter = ColorFilter.tint(if (selected) accent else TvColors.text), modifier = Modifier.size(22.dp))
+                    Image(icon, null, colorFilter = ColorFilter.tint(itemInk), modifier = Modifier.size(22.dp))
                 }
             }
             Text(
                 label,
-                style = if (icon == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelSmall,
-                color = TvColors.text,
+                style = (if (icon == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelSmall)
+                    .let { if (focused) it.copy(fontWeight = FontWeight.Bold) else it },
+                color = itemInk,
                 textAlign = TextAlign.Center,
                 maxLines = if (icon == null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,

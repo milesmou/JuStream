@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.3-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.4-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.3`（commit [`0fb4089`](https://github.com/margbug01/MyDouyin/commit/0fb40898368995aeda04b56a13ce802f36c3ac89)，2026-12-10，选择性合入）
-
-- **最近同步**：合入上游 [v0.3.3](https://github.com/margbug01/MyDouyin/tree/v0.3.3) 的广播电台直播音频插件与官方电台种子、喜马拉雅 Android/桌面后台播放与 v3 榜单修复、番茄小说阅读前评分展示、TVBox 直播源与订阅自定义 User-Agent、Android TV 单平台搜索/右键或 MENU 上下文菜单/弹窗焦点锁定/小米电视更新放行/WebView 第三方 Cookie/退出关闭播放会话、抖音 TV 扫码多阶段降级与直播状态提示及登录搜索/通知已读水位修复、桌面端内置更新日志查看器与媒体库下载侧边文件（封面/弹幕/字幕）、2× 长按加速徽章与 seek 后重建弹幕，以及直播 FLV 关闭断流与响度归一化降音量修复。保留 JuStream 品牌/图标/发布版本号、本地 README 与 CHANGELOG、红果 60% 预加载无缝播放与快速线路记忆、桌面播放页隐藏左侧栏与居中画面、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏/CineFlow 内置源按钮/独立卡片模式切换布局，上游 `README*.md`、`guides/`、`CHANGELOG.md` 与 `mygo.json` 版本变更不合入。
+- **对齐基线版本**：`v0.3.4`（commit [`c4f5cac`](https://github.com/margbug01/MyDouyin/commit/c4f5cacebdca1bcaa1ed0b638454f4e6c9525b1b)，2026-12-10，选择性合入）
+- **最近同步**：合入 [MyDouyin v0.3.4](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.4) 的伴侣客户端与多设备快照、WebDAV 与管理台改进、番茄小说阅读交互和 D3D11 防闪、红果 ByteVC2 协商回退与播放线路记忆、Android TV 播放恢复与焦点可见性、弹幕 ASS 导出、B 站离线回放、便携模式及电台播放修复。
+- **同步范围**：沿用 JuStream 的直连网络、固定窄栏、频道布局和三平台发布流程。Android 红果继续在 60% 时预缓冲视频队列，并采用上游的无海报闪切。沿用客厅伴侣源码构建，上游 GHCR 自动发布、Linux 一键分发及 R2 清理脚本未合入，这些流程依赖上游的镜像仓库与发布基础设施。
 
 ## 本仓库改动记录
 
@@ -25,6 +25,8 @@
 - **Windows 导航栏**：左侧导航嵌入页面，使用固定宽度的窄栏，图标下方显示菜单名称。「下载列表」统一简写为「下载」，移除红果与抖音的「引力场」入口（红果默认进入「发现」，抖音默认进入「精选」）。
 - **Windows 频道切换**：移除播放时由鼠标停在窗口左边缘触发的频道浮窗。左上角模式菜单改为每频道一张独立卡片，按每行 3 张九宫格排布（不合并分组），主页模式菜单和频道设置统一使用短名，默认顺序为红果、B站、人人、TV、抖音、番茄、聚合直播、喜马拉雅、懂片帝。
 - **Windows 红果选季与选集**：选季每组最多 10 季，季按钮与集按钮样式一致。播放页的选季、选集列表居中排列，中间的横线与列表等宽。
+- **红果预缓冲**：桌面端播放至 60% 时提前打开下一集解码器并暂停在首帧，Android TV 在 60% 时通过 ExoPlayer 队列预缓冲下一集，并保留详情页首集预解析与在途请求复用。
+- **桌面播放布局**：红果、B 站、人人、TVBox 及插件等视频播放页隐藏左侧栏目并保持画面居中，返回列表页恢复侧栏。
 - **红果 API 多节点并发竞速与优选**：在 `internal/hg` 传输层为红果栏目列表、筛选、搜索、详情等只读 GET 请求启用每轮最多 3 个节点并行竞速，首个健康响应返回后立即取消其余在途请求，并结合失败 90 秒冷却与 EWMA 耗时记忆动态优选节点（POST 注册请求保持顺序故障切换）；桌面端与 Android TV 共享生效。
-- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板使用独立频道卡片（不合并分组）、按本仓库频道顺序展示、移除顶部标题文字并将卡片居中排布。
+- **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板使用独立频道卡片（不合并分组）、按本仓库频道顺序展示、移除顶部标题文字并将卡片居中排布。TVBox 支持一键添加内置 CineFlow 源。
 - **Android 版本**：包名为 `com.tv.justream`，版本名从 `0.1.0` 开始。GitHub Actions 正式打包使用 `100000 + github.run_number` 自动递增 `versionCode`（本地构建可通过 `-PversionCode=<数字>` 指定）。

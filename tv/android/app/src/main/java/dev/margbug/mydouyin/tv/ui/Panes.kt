@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,9 +77,11 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.Aspect
+import dev.margbug.mydouyin.tv.core.CompanionPeer
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
+import dev.margbug.mydouyin.tv.core.SavedCompanion
 import dev.margbug.mydouyin.tv.core.SearchResponse
 import dev.margbug.mydouyin.tv.core.SearchSection
 import dev.margbug.mydouyin.tv.core.TvSettings
@@ -168,10 +171,10 @@ fun SearchPane(vm: AppViewModel) {
             LazyColumn(
                 Modifier.width(200.dp).fillMaxHeight().focusRestorer(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp),
+                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp),
             ) {
                 item { Text(if (s.text.isEmpty()) "热搜与最近" else "猜你想搜", style = MaterialTheme.typography.labelMedium, color = TvColors.textDim) }
-                items(candidates, key = { it }) { word ->
+                itemsIndexed(candidates, key = { i, word -> "$word:$i" }) { _, word ->
                     val recent = word in s.suggest.recent
                     PillButton(
                         word,
@@ -549,6 +552,7 @@ private fun TouchSearchPane(vm: AppViewModel) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
     val accent = LocalAccent.current
     BackHandler(enabled = locked != null) { vm.exitModeSearch() }
     LaunchedEffect(locked) {
@@ -566,7 +570,11 @@ private fun TouchSearchPane(vm: AppViewModel) {
     }
     Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.fillMaxWidth().background(TvColors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(if (fieldFocused) TvColors.surfaceHigh else TvColors.surface, RoundedCornerShape(12.dp))
+                .border(TvDims.focusBorder, if (fieldFocused) TvColors.focusRing else Color.Transparent, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -576,7 +584,11 @@ private fun TouchSearchPane(vm: AppViewModel) {
             BasicTextField(
                 value = state.text,
                 onValueChange = vm::setSearchText,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(fieldFocus),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .focusRequester(fieldFocus)
+                    .onFocusChanged { fieldFocused = it.isFocused },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = TvColors.text),
                 cursorBrush = SolidColor(accent),
@@ -788,7 +800,7 @@ fun SettingsPane(vm: AppViewModel) {
         LazyRow(
             modifier = Modifier.fillMaxWidth().focusRestorer(selectedTabFocus),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
+            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
         ) {
             items(SettingsCategory.entries, key = { it.name }) { tab ->
                 PillButton(
@@ -812,7 +824,7 @@ fun SettingsPane(vm: AppViewModel) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().focusRestorer(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = if (isTv) 120.dp else 20.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = if (isTv) 120.dp else 20.dp),
                 ) {
                     when (category) {
                         SettingsCategory.GENERAL -> generalSettingsItems(vm, s, hidden, ::set)
@@ -851,6 +863,12 @@ private fun LazyListScope.generalSettingsItems(
         }
     }
     item { SettingRow("竖屏氛围光", if (s.oledPureBlack) "OLED 纯黑" else "柔光") { set { it.copy(oledPureBlack = !it.oledPureBlack) } } }
+    item { SettingsHeader("客厅伴侣") }
+    item {
+        SettingRow("桌面 / NAS 伴侣", vm.companion.peerName.ifBlank { "配对与同步" }) {
+            vm.openCompanionSettings()
+        }
+    }
     item { SettingsHeader("版本与更新") }
     item { SettingRow("当前版本", appVersionLine()) { vm.checkUpdate() } }
     item { SettingRow("检查更新", updateLabel(vm.update)) { if (vm.update.release == null) vm.checkUpdate() } }
@@ -1049,8 +1067,8 @@ private fun ReleaseNotes(notes: String) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxWidth().heightIn(max = 240.dp)
-            .background(TvColors.ground, RoundedCornerShape(10.dp))
-            .border(TvDims.focusBorder, if (focused) TvColors.focusBorder else Color.Transparent, RoundedCornerShape(10.dp))
+            .background(if (focused) TvColors.surfaceHigh else TvColors.ground, RoundedCornerShape(10.dp))
+            .border(TvDims.focusBorder, if (focused) TvColors.focusRing else Color.Transparent, RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -1100,10 +1118,27 @@ private fun SettingRow(
     valueColor: Color = TvColors.textDim,
     onClick: () -> Unit,
 ) {
-    TvSurface(onClick = onClick, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp)) {
+    var focused by remember { mutableStateOf(false) }
+    val labelStyle = MaterialTheme.typography.bodyLarge
+    TvSurface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        shape = RoundedCornerShape(12.dp),
+        onFocus = { focused = it },
+        focusScale = 1.0f,
+    ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = TvColors.text, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+            Text(
+                label,
+                style = if (focused) labelStyle.copy(fontWeight = FontWeight.SemiBold) else labelStyle,
+                color = if (focused) Color.White else TvColors.text,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (focused && valueColor == TvColors.textDim) TvColors.text else valueColor,
+            )
         }
     }
 }
@@ -1113,6 +1148,7 @@ private fun SettingRow(
 @Composable
 fun CompanionPane(vm: AppViewModel) {
     val isTv = LocalIsTv.current
+    val accent = LocalAccent.current
     val c = vm.companion
     val pairing = vm.pairing
     val manualOpen = vm.companionManualOpen
@@ -1122,6 +1158,7 @@ fun CompanionPane(vm: AppViewModel) {
     val manualFocus = remember { FocusRequester() }
     var wasManualOpen by remember { mutableStateOf(false) }
     var wasPairing by remember { mutableStateOf(false) }
+    val savedById = remember(c.saved) { c.saved.associateBy { it.peerId } }
     LaunchedEffect(manualOpen, pairing != null) {
         if (pairing != null) {
             wasPairing = true
@@ -1152,7 +1189,7 @@ fun CompanionPane(vm: AppViewModel) {
     ) {
         Text("桌面 / NAS 伴侣", style = MaterialTheme.typography.headlineSmall, color = TvColors.text)
         Text(
-            "电脑上的 MyDouyin 打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，并把 YouTube 签名、抖音/TikTok 签名和 MyTV 引擎交给电脑来跑。电脑关机时电视照常单机使用。",
+            "电脑上的 MyDouyin 打开「客厅伴侣服务」后，电视可以一键同步订阅、登录与观看记录，并把 YouTube 签名、抖音/TikTok 签名和 MyTV 引擎交给电脑来跑。配对过的伴侣会自动保存离线配置，方便在多台电脑 / NAS 之间随时切换。",
             style = MaterialTheme.typography.bodyMedium,
             color = TvColors.textDim,
         )
@@ -1175,15 +1212,23 @@ fun CompanionPane(vm: AppViewModel) {
                 if (c.capabilities.isNotEmpty()) Text("能力：" + c.capabilities.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = TvColors.textDim)
                 if (c.lastSyncAt.isNotEmpty()) Text("上次同步：${c.lastSyncAt}", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim)
             }
-            if (c.paired) {
+            if (c.paired && c.saved.isEmpty()) {
                 PillButton("立即同步", vm::syncCompanion, selected = true)
                 Spacer(Modifier.width(10.dp))
-                PillButton("解除配对", vm::unpairCompanion)
+                PillButton("断开", vm::unpairCompanion)
             }
         }
         if (pairing != null) {
             PairingPad(vm, pairing)
             return@Column
+        }
+        if (c.saved.isNotEmpty()) {
+            SectionTitle("历史配对记录 · ${c.saved.size}")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                c.saved.forEach { item ->
+                    SavedCompanionRow(item = item, vm = vm)
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(
@@ -1231,15 +1276,127 @@ fun CompanionPane(vm: AppViewModel) {
                 )
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(4.dp)) {
-                    items(p.value, key = { "${it.host}:${it.port}" }) { peer ->
-                        TvSurface(onClick = { vm.beginPairing(peer) }, modifier = Modifier.size(width = 220.dp, height = 84.dp), shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(peer.name.ifEmpty { peer.host }, style = MaterialTheme.typography.titleSmall, color = TvColors.text)
-                                Text("${peer.host}:${peer.port} · ${peer.version}", style = MaterialTheme.typography.labelSmall, color = TvColors.textDim)
+                    itemsIndexed(p.value, key = { i, peer -> "${peer.host}:${peer.port}:$i" }) { _, peer ->
+                        val saved = peer.id.takeIf { it.isNotEmpty() }?.let { savedById[it] }
+                        TvSurface(
+                            onClick = {
+                                if (saved != null) {
+                                    vm.activateCompanion(peer.id, peer.name)
+                                } else {
+                                    vm.beginPairing(peer)
+                                }
+                            },
+                            modifier = Modifier.size(width = 236.dp, height = 96.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(peer.name.ifEmpty { peer.host }, style = MaterialTheme.typography.titleSmall, color = TvColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${peer.host}:${peer.port} · ${peer.version}", style = MaterialTheme.typography.labelSmall, color = TvColors.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (saved != null) {
+                                    Text(
+                                        if (saved.active) "已保存 · 当前使用" else "已保存 · 点击切换",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedCompanionRow(item: SavedCompanion, vm: AppViewModel) {
+    val accent = LocalAccent.current
+    val title = item.peerName.ifEmpty { "${item.host}:${item.port}" }
+    val dotColor = when {
+        item.active && item.online -> TvColors.ok
+        item.active -> Color(0xFFFFB020)
+        item.hasSnapshot -> accent
+        else -> TvColors.textFaint
+    }
+    val (badgeText, badgeColor) = when {
+        item.active && item.online -> "当前使用 · 在线" to TvColors.ok
+        item.active && item.hasSnapshot -> "当前使用 · 离线缓存生效中" to Color(0xFFFFB020)
+        item.active -> "当前使用 · 离线" to Color(0xFFFFB020)
+        item.hasSnapshot -> "离线可用缓存" to accent
+        else -> "已配对" to TvColors.textDim
+    }
+    val subtitle = buildString {
+        append("${item.host}:${item.port}")
+        if (item.lastSyncAt.isNotEmpty()) {
+            append(" · 上次同步：${item.lastSyncAt}")
+        }
+        if (item.hasSnapshot) {
+            append("（已缓存 ${item.snapshotFiles} 项配置）")
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(TvColors.surface, RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(10.dp).background(dotColor, CircleShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TvColors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Text(
+                    badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = badgeColor,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(badgeColor.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = TvColors.textDim,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (item.active) {
+                PillButton("立即同步", vm::syncCompanion, selected = true)
+                PillButton("断开", vm::unpairCompanion)
+                PillButton("移除", { vm.removeSavedCompanion(item.peerId) })
+            } else {
+                PillButton("切换", { vm.activateCompanion(item.peerId, item.peerName) }, selected = true)
+                PillButton(
+                    "重配对",
+                    {
+                        vm.beginPairing(
+                            CompanionPeer(
+                                id = item.peerId,
+                                name = item.peerName,
+                                host = item.host,
+                                port = item.port,
+                                version = item.version,
+                            ),
+                        )
+                    },
+                )
+                PillButton("移除", { vm.removeSavedCompanion(item.peerId) })
             }
         }
     }

@@ -61,9 +61,15 @@ func parseChangelog(raw string) []changelogRelease {
 		cur    *changelogRelease
 		curCat string
 	)
+	byVersion := make(map[string]int)
 	flush := func() {
 		if cur != nil && (cur.Version != "" || len(cur.Items) > 0) {
-			out = append(out, *cur)
+			if index, ok := byVersion[cur.Version]; ok {
+				out[index].Items = append(out[index].Items, cur.Items...)
+			} else {
+				byVersion[cur.Version] = len(out)
+				out = append(out, *cur)
+			}
 		}
 		cur = nil
 		curCat = ""

@@ -2,6 +2,7 @@ package deploy_test
 
 import (
 	"io/fs"
+
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -88,8 +89,18 @@ func TestDockerfileInvariants(t *testing.T) {
 	if !strings.Contains(builder.from, "--platform=$BUILDPLATFORM") {
 		t.Errorf("builder stage FROM must pin --platform=$BUILDPLATFORM for multi-arch cross-builds: %s", builder.from)
 	}
-	var builtCompanion bool
+	var (
+		builtCompanion bool
+		hasGoProxyArg  bool
+		hasGoProxyEnv  bool
+	)
 	for _, inst := range builder.instructions {
+		if strings.HasPrefix(strings.ToUpper(inst), "ARG ") && strings.Contains(inst, "GOPROXY=") {
+			hasGoProxyArg = true
+		}
+		if strings.HasPrefix(strings.ToUpper(inst), "ENV ") && strings.Contains(inst, "GOPROXY=") {
+			hasGoProxyEnv = true
+		}
 		if strings.HasPrefix(strings.ToUpper(inst), "RUN ") && strings.Contains(inst, "go build") {
 			if !strings.Contains(inst, "CGO_ENABLED=0") {
 				t.Errorf("builder go build must enforce CGO_ENABLED=0: %s", inst)
@@ -106,10 +117,14 @@ func TestDockerfileInvariants(t *testing.T) {
 	if !builtCompanion {
 		t.Errorf("builder stage missing `go build` for ./cmd/mydouyin-companion")
 	}
+	if !hasGoProxyArg || !hasGoProxyEnv {
+		t.Errorf("builder stage must expose ARG GOPROXY and ENV GOPROXY for Mainland China mirror builds")
+	}
 
 	runtimeStage := stages[len(stages)-1]
 	var (
 		lastUser       string
+		hasAptMirror   bool
 		hasDataVolume  bool
 		hasHealthcheck bool
 		hasEntrypoint  bool
@@ -122,6 +137,10 @@ func TestDockerfileInvariants(t *testing.T) {
 			continue
 		}
 		switch strings.ToUpper(fields[0]) {
+		case "ARG":
+			if strings.Contains(inst, "APT_MIRROR=") {
+				hasAptMirror = true
+			}
 		case "USER":
 			if len(fields) >= 2 {
 				lastUser = fields[1]
@@ -147,6 +166,9 @@ func TestDockerfileInvariants(t *testing.T) {
 		}
 	}
 
+	if !hasAptMirror {
+		t.Errorf("runtime stage must expose ARG APT_MIRROR for Mainland China mirror builds")
+	}
 	if lastUser == "" {
 		t.Fatalf("runtime stage missing USER instruction")
 	}
@@ -244,6 +266,9 @@ func TestDockerComposeAndGuideInvariants(t *testing.T) {
 	active := strings.Join(activeLines, "\n")
 
 	for _, needle := range []string{
+
+		"build:",
+		"image: mydouyin-companion:latest",
 		"43220:43220/tcp",
 		"43219:43219/udp",
 		"43221:43221/tcp",
@@ -257,6 +282,9 @@ func TestDockerComposeAndGuideInvariants(t *testing.T) {
 		}
 	}
 	for _, commentHint := range []string{
+
+		"GOPROXY: https://goproxy.cn,direct",
+		"APT_MIRROR:",
 		"127.0.0.1:43221:43221",
 		"network_mode: host",
 	} {
@@ -267,8 +295,12 @@ func TestDockerComposeAndGuideInvariants(t *testing.T) {
 
 	guide := readRepoFile(t, "README.md")
 	for _, topic := range []string{
-		"docker compose",
-		"docker run",
+
+		"docker compose up -d",
+
+		"openjdk-21-jre-headless",
+		"GOPROXY=https://goproxy.cn,direct",
+		"APT_MIRROR=mirrors.tuna.tsinghua.edu.cn",
 		"MYDOUYIN_ADMIN_TOKEN",
 		"/data/admin-token",
 		"43220",
