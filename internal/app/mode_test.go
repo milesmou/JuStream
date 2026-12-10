@@ -783,6 +783,21 @@ func TestModeGroupsBrandMenuTabsAndMemory(t *testing.T) {
 	if a.mode != modeRenren {
 		t.Fatalf("clicking 人人 card: mode=%v", a.mode)
 	}
+
+	if err := tt.Click("切换模式"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("切换到 MyDongpian"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.mode != pluginMode("dongpian") || a.brandMenuOpen || a.windowTitle() != "懂片帝" {
+		t.Fatalf("after clicking 懂片帝: mode=%v menuOpen=%v title=%q", a.mode, a.brandMenuOpen, a.windowTitle())
+	}
+	if !tt.HasText("懂片帝") || tt.HasText("MyDongpian") {
+		t.Fatalf("expected 懂片帝 in the selected channel header: %q", tt.Texts())
+	}
 }
 
 func TestModeGroupShortcutRepeatTogglesSiblings(t *testing.T) {

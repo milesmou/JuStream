@@ -822,7 +822,7 @@ func TestPluginDongpianIdentityLazyInitAndSchemeBVODGroup(t *testing.T) {
 		p := env.a.activePlugin()
 		return p != nil && p.homeLoaded
 	})
-	for _, want := range []string{"MyDongpian", "推荐", "影视库", "短剧", "追剧周表", "AI 找片", "大家都在看", "凡人修仙传"} {
+	for _, want := range []string{"懂片帝", "推荐", "影视库", "短剧", "追剧周表", "AI 找片", "大家都在看", "凡人修仙传"} {
 		if !env.tt.HasText(want) {
 			t.Fatalf("MyDongpian home missing %q: %q", want, env.tt.Texts())
 		}
@@ -1210,7 +1210,7 @@ func TestMultiPluginCapabilityDrivenDockIsolationHubAndBackup(t *testing.T) {
 	env.wait(t, "novavod home loaded", func() bool {
 		return env.a.activePlugin() != nil && env.a.activePlugin().homeLoaded
 	})
-	for _, want := range []string{"MyNova", "推荐", "影视库", "新影视热播", "沙丘2", "庆余年第二季"} {
+	for _, want := range []string{"新影视", "推荐", "影视库", "新影视热播", "沙丘2", "庆余年第二季"} {
 		if !env.tt.HasText(want) {
 			t.Fatalf("novavod home missing %q: %q", want, env.tt.Texts())
 		}

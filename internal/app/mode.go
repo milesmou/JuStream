@@ -155,11 +155,10 @@ func (a *app) isShortVideo() bool {
 	return a.mode == modeDouyin || a.mode == modeTikTok
 }
 
-func (a *app) windowTitle() string { return a.modeTitle(a.mode) }
+func (a *app) windowTitle() string { return a.modeAboutOf(a.mode).short }
 
 func (a *app) brandLogo() *ui.Bitmap { return a.modeLogo(a.mode) }
 
-// modeTitle is m's name, as the window's title and the brand say it.
 func modeTitle(m appMode) string {
 	if m.isPlugin() {
 		id := m.pluginID()
