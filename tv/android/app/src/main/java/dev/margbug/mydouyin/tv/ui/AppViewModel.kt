@@ -253,6 +253,49 @@ internal fun nextPlaybackAfterEnd(
     return EndOfPlaybackAction.None
 }
 
+internal const val HONGGUO_PRELOAD_NUMERATOR = 3L
+internal const val HONGGUO_PRELOAD_DENOMINATOR = 5L
+
+/**
+ * Returns the next-episode [PlayRequest] once a Hongguo episode reaches 60% of its duration,
+ * or null if preloading does not apply or there is no next episode in the current season.
+ */
+internal fun nextHongguoEpisodeRequest(
+    session: PlaySession?,
+    request: PlayRequest?,
+    positionMs: Long,
+    durationMs: Long,
+): PlayRequest? {
+    if (session == null || request == null) return null
+    if (session.source != Mode.HONGGUO || session.isLive) return null
+    if (durationMs <= 0L || positionMs < durationMs * HONGGUO_PRELOAD_NUMERATOR / HONGGUO_PRELOAD_DENOMINATOR) return null
+    val pos = session.episodes.indexOfFirst { it.index == session.currentEpisodeIndex }
+    val nextEp = if (pos >= 0) {
+        session.episodes.getOrNull(pos + 1)
+    } else {
+        session.episodes.firstOrNull { it.index > session.currentEpisodeIndex }
+    } ?: return null
+    return request.copy(episodeIndex = nextEp.index, episodeId = nextEp.id)
+}
+
+/**
+ * True when ExoPlayer may seamlessly transition into a pre-queued next episode at EOF
+ * without violating sleep timer ("播完本集"), autoplay preference, or outro-skip rules.
+ */
+internal fun canSeamlessAutoAdvance(
+    session: PlaySession?,
+    isShortFeed: Boolean,
+    autoplayNext: Boolean,
+    skipIntroOutro: Boolean,
+    sleepTimerState: SleepTimerState,
+): Boolean {
+    if (session == null || session.isLive) return false
+    if (sleepTimerState is SleepTimerState.EndOfEpisode || sleepTimerState.isExpired) return false
+    if (!isShortFeed && !autoplayNext) return false
+    if (skipIntroOutro && session.skipOutroSec > 0) return false
+    return true
+}
+
 /** The feed being watched. Its queue grows as more cards load. */
 data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey: String?) {
     val current: MediaCard get() = cards[index]
@@ -498,13 +541,23 @@ class AppViewModel internal constructor(
     // --- playback ---
     var settings by mutableStateOf(TvSettings())
         private set
-    val playback = PlaybackController(app, viewModelScope, { client }, { settings }, ::onPlaybackEnded)
+    val playback = PlaybackController(
+        app,
+        viewModelScope,
+        { client },
+        { settings },
+        ::onPlaybackEnded,
+        ::onPlaybackProgressTick,
+        ::onSeamlessEpisodeTransition,
+    )
     val sleepTimer = SleepTimerController(sleepScope ?: viewModelScope, sleepClockMs, ::onSleepTimerExpired)
     var playbackQueue by mutableStateOf<PlaybackQueue?>(null)
         private set
     var liveList by mutableStateOf<LiveList?>(null)
         private set
     private var resolveJob: Job? = null
+    private var episodePrefetchJob: Job? = null
+    private var episodePrefetchKey: String? = null
     private val prefetched = HashMap<String, PlaySession>()
     var comments by mutableStateOf<Load<List<Comment>>?>(null)
         private set
@@ -1172,6 +1225,9 @@ class AppViewModel internal constructor(
     private fun resolve(request: PlayRequest, startAtSec: Int? = null) {
         val c = client ?: return
         resolveJob?.cancel()
+        episodePrefetchJob?.cancel()
+        episodePrefetchJob = null
+        episodePrefetchKey = null
         resolveJob = viewModelScope.launch {
             val cached = prefetched.remove(keyOf(request))
             val r = if (cached != null) Result.success(cached) else runCatching { c.play(request) }
@@ -1219,6 +1275,7 @@ class AppViewModel internal constructor(
         val s = playback.session ?: return
         val r = playback.request ?: return
         val ep = s.episodes.firstOrNull { it.index == index } ?: return
+        if (playback.tryAdvanceToQueuedNext(ep.index)) return
         playback.prepareSwitch()
         resolve(r.copy(episodeIndex = ep.index, episodeId = ep.id), 0)
     }
@@ -1237,6 +1294,7 @@ class AppViewModel internal constructor(
     fun selectSleepTimer(preset: SleepTimerPreset) {
         val wasActive = sleepTimer.state.isActive
         sleepTimer.select(preset)
+        syncSeamlessAutoAdvance()
         if (preset != SleepTimerPreset.OFF || wasActive) {
             showToast(sleepTimerSelectedToast(preset))
         }
@@ -1263,15 +1321,71 @@ class AppViewModel internal constructor(
     fun exitForSleep() {
         sleepTimer.clear()
         resolveJob?.cancel()
+        episodePrefetchJob?.cancel()
+        episodePrefetchJob = null
+        episodePrefetchKey = null
         playback.close()
         _exit.tryEmit(Unit)
     }
 
     private fun onSleepTimerExpired() {
         resolveJob?.cancel()
+        episodePrefetchJob?.cancel()
+        episodePrefetchJob = null
+        episodePrefetchKey = null
+        playback.setSeamlessAutoAdvance(false)
         playback.pauseForSleep()
         if ((remote as? RemoteState.Modal)?.kind == ModalKind.SLEEP_TIMER) {
             intent(UiIntent.CloseModal)
+        }
+    }
+
+    private fun syncSeamlessAutoAdvance() {
+        playback.setSeamlessAutoAdvance(
+            canSeamlessAutoAdvance(
+                session = playback.session,
+                isShortFeed = remote is RemoteState.ShortFeed,
+                autoplayNext = settings.autoplayNext,
+                skipIntroOutro = settings.skipIntroOutro,
+                sleepTimerState = sleepTimer.state,
+            ),
+        )
+    }
+
+    private fun onPlaybackProgressTick(session: PlaySession, positionMs: Long, durationMs: Long) {
+        val nextReq = nextHongguoEpisodeRequest(session, playback.request, positionMs, durationMs) ?: return
+        val key = keyOf(nextReq)
+        if (episodePrefetchKey == key) return
+        val c = client ?: return
+        episodePrefetchKey = key
+        episodePrefetchJob?.cancel()
+        val forSessionId = session.sessionId
+        episodePrefetchJob = viewModelScope.launch {
+            val cached = prefetched[key]
+            val resolved = cached ?: runCatching { c.play(nextReq) }.getOrNull()?.also { prefetched[key] = it }
+            if (resolved == null) {
+                if (episodePrefetchKey == key) episodePrefetchKey = null
+                return@launch
+            }
+            if (playback.session?.sessionId != forSessionId) return@launch
+            val autoAdvance = canSeamlessAutoAdvance(
+                session = playback.session,
+                isShortFeed = remote is RemoteState.ShortFeed,
+                autoplayNext = settings.autoplayNext,
+                skipIntroOutro = settings.skipIntroOutro,
+                sleepTimerState = sleepTimer.state,
+            )
+            playback.queueNext(forSessionId, resolved, nextReq, autoAdvance)
+        }
+    }
+
+    private fun onSeamlessEpisodeTransition(nextSession: PlaySession, nextRequest: PlayRequest) {
+        prefetched.remove(keyOf(nextRequest))
+        episodePrefetchJob?.cancel()
+        episodePrefetchJob = null
+        episodePrefetchKey = null
+        if (remote is RemoteState.ShortFeed) {
+            comments = null
         }
     }
 
@@ -1787,6 +1901,7 @@ class AppViewModel internal constructor(
         val prev = settings
         val next = transform(prev)
         settings = next
+        syncSeamlessAutoAdvance()
         viewModelScope.launch {
             runCatching { c.saveSettings(next) }
                 .onSuccess { settings = it }

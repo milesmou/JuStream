@@ -60,6 +60,10 @@ class PlaybackController(
     private val settings: () -> TvSettings,
     /** Playback reached the end (or the outro to skip): the owner picks what plays next. */
     private val onEnded: () -> Unit,
+    /** Called periodically during playback so the owner can trigger progress-based preloading. */
+    private val onProgressTick: (session: PlaySession, positionMs: Long, durationMs: Long) -> Unit = { _, _, _ -> },
+    /** Called when ExoPlayer transitions seamlessly into a pre-queued next episode. */
+    private val onSeamlessTransition: (session: PlaySession, request: PlayRequest) -> Unit = { _, _ -> },
 ) {
     var player: ExoPlayer? by mutableStateOf(null)
         private set
@@ -99,9 +103,17 @@ class PlaybackController(
     private var firstFrameAnchorMs = 0L
     private var progressJob: Job? = null
     private var firstFrameJob: Job? = null
+    private data class QueuedNext(
+        val forSessionId: String,
+        val session: PlaySession,
+        val request: PlayRequest,
+        val queuedInPlayer: Boolean,
+    )
+
     private var liveSocket: WebSocket? = null
     private val loadedSegments = HashSet<Int>()
     private var endedFired = false
+    private var queuedNext: QueuedNext? = null
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -111,6 +123,17 @@ class PlaybackController(
             if (switching) return
             buffering = state == Player.STATE_BUFFERING
             if (state == Player.STATE_ENDED) fireEnded()
+        }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (switching) return
+            val next = queuedNext ?: return
+            if (!next.queuedInPlayer) return
+            val p = player ?: return
+            if (p.currentMediaItemIndex <= 0) return
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            ) return
+            commitSeamlessTransition(p, next)
         }
         override fun onRenderedFirstFrame() {
             onFirstFrameRendered()
@@ -142,6 +165,7 @@ class PlaybackController(
         buffering = true
         error = null
         endedFired = false
+        queuedNext = null
         targetCard?.let { videoAspect = expectedAspectFor(it) }
         player?.let { p ->
             p.playWhenReady = false
@@ -186,6 +210,7 @@ class PlaybackController(
         renderedFirstFrame = keepRendered
         error = null
         endedFired = false
+        queuedNext = null
         videoAspect = session.aspectRatio.takeIf { it > 0f } ?: (16f / 9f)
         var start = if (session.isLive) 0 else (startAtSec ?: session.resumePositionSec)
         if (!session.isLive && settings().skipIntroOutro && session.skipIntroSec > 0 && start < session.skipIntroSec) start = session.skipIntroSec
@@ -211,6 +236,7 @@ class PlaybackController(
         isPlaying = false
         buffering = false
         error = null
+        queuedNext = null
         cues = null
         danmaku.clear()
         speed = 1f
@@ -230,6 +256,7 @@ class PlaybackController(
         p.release()
         player = null
         renderedFirstFrame = false
+        queuedNext = null
     }
 
     /** Activity onStart: rebuild the player if a session was open. */
@@ -260,6 +287,90 @@ class PlaybackController(
             return true
         }
         return false
+    }
+
+    /** Appends a pre-resolved next episode to ExoPlayer so it buffers ahead and transitions seamlessly. */
+    fun queueNext(forSessionId: String, nextSession: PlaySession, nextRequest: PlayRequest, autoAdvance: Boolean) {
+        if (switching || session?.sessionId != forSessionId) return
+        val existing = queuedNext
+        if (existing != null &&
+            existing.forSessionId == forSessionId &&
+            existing.session.sessionId == nextSession.sessionId &&
+            existing.queuedInPlayer == autoAdvance
+        ) return
+        val p = player
+        if (p != null && p.mediaItemCount > 1) {
+            p.removeMediaItems(1, p.mediaItemCount)
+        }
+        var queuedInPlayer = false
+        if (autoAdvance && p != null && p.mediaItemCount >= 1) {
+            runCatching { p.addMediaSource(mediaSource(nextSession)) }
+                .onSuccess { queuedInPlayer = p.mediaItemCount > 1 }
+                .onFailure { Log.w("Playback", "queue next episode failed: ${it.message}") }
+        }
+        queuedNext = QueuedNext(forSessionId, nextSession, nextRequest, queuedInPlayer)
+    }
+
+    /** Keeps ExoPlayer's queued next item in sync with sleep timer ("播完本集") and autoplay changes. */
+    fun setSeamlessAutoAdvance(enabled: Boolean) {
+        val next = queuedNext ?: return
+        if (switching || session?.sessionId != next.forSessionId) return
+        val p = player ?: return
+        if (enabled && !next.queuedInPlayer) {
+            if (p.mediaItemCount > 1) p.removeMediaItems(1, p.mediaItemCount)
+            if (p.mediaItemCount >= 1) {
+                runCatching { p.addMediaSource(mediaSource(next.session)) }
+                    .onSuccess { queuedNext = next.copy(queuedInPlayer = p.mediaItemCount > 1) }
+                    .onFailure { Log.w("Playback", "re-queue next episode failed: ${it.message}") }
+            }
+        } else if (!enabled && next.queuedInPlayer) {
+            if (p.mediaItemCount > 1) p.removeMediaItems(1, p.mediaItemCount)
+            queuedNext = next.copy(queuedInPlayer = false)
+        }
+    }
+
+    /** Advances directly into the already-buffered next episode without stopping or blanking the surface. */
+    fun tryAdvanceToQueuedNext(targetEpisodeIndex: Int): Boolean {
+        val next = queuedNext ?: return false
+        if (switching || !next.queuedInPlayer || next.session.currentEpisodeIndex != targetEpisodeIndex) return false
+        val p = player ?: return false
+        if (p.mediaItemCount <= 1) return false
+        p.seekToNextMediaItem()
+        p.playWhenReady = true
+        return true
+    }
+
+    private fun commitSeamlessTransition(p: ExoPlayer, next: QueuedNext) {
+        val previous = session
+        val previousRequest = request
+        if (previous != null && previousRequest != null) {
+            val prevDur = previous.durationSec.takeIf { it > 0 }
+            reportProgress(
+                finished = true,
+                sessionOverride = previous,
+                requestOverride = previousRequest,
+                positionSecOverride = prevDur,
+                durationSecOverride = prevDur,
+            )
+        }
+        queuedNext = null
+        if (p.currentMediaItemIndex > 0) {
+            p.removeMediaItem(0)
+        }
+        session = next.session
+        request = next.request
+        switching = false
+        renderedFirstFrame = true
+        error = null
+        endedFired = false
+        resumeAtMs = 0L
+        firstFrameAnchorMs = 0L
+        resumePlaying = p.playWhenReady
+        buffering = p.playbackState == Player.STATE_BUFFERING
+        isPlaying = p.isPlaying
+        videoAspect = next.session.aspectRatio.takeIf { it > 0f } ?: videoAspect
+        loadOverlays(next.session)
+        onSeamlessTransition(next.session, next.request)
     }
 
     /** Reflects a like/collect/follow result in the open session. */
@@ -457,8 +568,10 @@ class PlaybackController(
                 if (s.danmaku.mode == DanmakuMode.VOD && s.danmaku.supported) loadSegmentFor(p.currentPosition)
                 // Skip the outro: treat reaching it like the end.
                 val dur = durationMs()
+                val pos = p.currentPosition
+                if (!switching) onProgressTick(s, pos, dur)
                 if (!s.isLive && settings().skipIntroOutro && s.skipOutroSec > 0 && dur > 0 &&
-                    p.currentPosition >= dur - s.skipOutroSec * 1000L
+                    pos >= dur - s.skipOutroSec * 1000L
                 ) fireEnded()
                 if (++ticks % 15 == 0 && p.isPlaying) reportProgress()
             }
@@ -472,13 +585,19 @@ class PlaybackController(
         onEnded()
     }
 
-    private fun reportProgress(finished: Boolean = false) {
-        val s = session ?: return
-        val r = request ?: return
+    private fun reportProgress(
+        finished: Boolean = false,
+        sessionOverride: PlaySession? = null,
+        requestOverride: PlayRequest? = null,
+        positionSecOverride: Int? = null,
+        durationSecOverride: Int? = null,
+    ) {
+        val s = sessionOverride ?: session ?: return
+        val r = requestOverride ?: request ?: return
         if (s.isLive) return
         val c = client() ?: return
-        val pos = (positionMs() / 1000).toInt()
-        val dur = (durationMs() / 1000).toInt()
+        val pos = positionSecOverride ?: (positionMs() / 1000).toInt()
+        val dur = durationSecOverride ?: (durationMs() / 1000).toInt()
         val base = origin ?: MediaCard(source = s.source, id = s.id)
         val card = base.copy(
             title = s.title.ifEmpty { base.title },

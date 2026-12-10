@@ -445,36 +445,53 @@ func TestHGPlayerPrefetchAt75PercentAndCacheReuse(t *testing.T) {
 	vp1 := (*opened)[0].player
 	mu.Unlock()
 
-	// Below 75%: no prefetch for ep-2.
-	vp1.setPos(50 * time.Second)
+	// Below 60%: no prefetch for ep-2.
+	vp1.setPos(59 * time.Second)
 	tt.Frame()
 	if svc.resolveCount("ep-2") != 0 {
-		t.Fatalf("prefetched ep-2 too early at 50%%: calls=%d", svc.resolveCount("ep-2"))
+		t.Fatalf("prefetched ep-2 too early at 59%%: calls=%d", svc.resolveCount("ep-2"))
 	}
 
-	// Cross 75%: triggers exactly ONE background ResolvePlayback for ep-2.
-	vp1.setPos(76 * time.Second)
+	// Cross 60%: triggers exactly ONE background ResolvePlayback and pre-opens ep-2's player.
+	vp1.setPos(60 * time.Second)
 	tt.Frame()
-	vp1.setPos(80 * time.Second)
+	vp1.setPos(65 * time.Second)
 	tt.Frame()
 
-	waitUntil(t, a, tt, "ep-2 prefetch completed", func() bool {
-		return a.hg.player.prefetchEpID == "ep-2" && a.hg.player.prefetchPB != nil && !a.hg.player.prefetchBusy
+	waitUntil(t, a, tt, "ep-2 prefetch and player preload completed", func() bool {
+		return a.hg.player.prefetchEpID == "ep-2" && a.hg.player.prefetchPB != nil && a.hg.player.prefetchPL.vp != nil && !a.hg.player.prefetchBusy
 	})
 
 	if svc.resolveCount("ep-2") != 1 {
 		t.Fatalf("expected exactly 1 prefetch ResolvePlayback for ep-2, got %d", svc.resolveCount("ep-2"))
 	}
+	preloadedVP := a.hg.player.prefetchPL.vp
+	mu.Lock()
+	openedBeforeSwitch := len(*opened)
+	mu.Unlock()
+	if openedBeforeSwitch != 2 {
+		t.Fatalf("expected ep-2 stream to be pre-opened at 60%%, opened=%d", openedBeforeSwitch)
+	}
 
-	// Advance to ep-2: must reuse cached prefetchPB without calling ResolvePlayback again.
+	// Advance to ep-2: must seamlessly swap to the pre-opened player synchronously
+	// with zero loading state, no extra ResolvePlayback, and no extra stream open.
 	a.hgPlayEpisode(1)
+	if a.hg.player.loading {
+		t.Fatalf("advancing to preloaded ep-2 should not enter loading state")
+	}
+	if a.hg.player.epIdx != 1 || a.hg.player.pl.vp != preloadedVP {
+		t.Fatalf("advancing to preloaded ep-2 did not seamlessly reuse preloaded player")
+	}
 	tt.Frame()
-	waitUntil(t, a, tt, "ep-2 started from prefetch", func() bool {
-		return a.hg.player.epIdx == 1 && a.hg.player.pl.vp != nil && !a.hg.player.loading
-	})
 
 	if svc.resolveCount("ep-2") != 1 {
 		t.Fatalf("advancing to prefetched ep-2 made extra ResolvePlayback call: count=%d", svc.resolveCount("ep-2"))
+	}
+	mu.Lock()
+	openedAfterSwitch := len(*opened)
+	mu.Unlock()
+	if openedAfterSwitch != 2 {
+		t.Fatalf("advancing to preloaded ep-2 reopened stream: opened=%d", openedAfterSwitch)
 	}
 }
 
