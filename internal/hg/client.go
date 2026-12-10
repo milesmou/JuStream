@@ -334,8 +334,11 @@ func newSDKTransport(direct bool) *rawHTTPTransport {
 	tr := newHTTPTransport(direct)
 	tr.DisableCompression = true
 	return &rawHTTPTransport{
-		direct: direct,
-		client: &http.Client{Timeout: 30 * time.Second, Transport: tr},
+		direct:         direct,
+		client:         &http.Client{Timeout: 30 * time.Second, Transport: tr},
+		apiPool:        newAPIHostPool(defaultHGAPIHosts),
+		regPool:        newAPIHostPool(defaultHGRegisterHosts),
+		attemptTimeout: apiHostAttemptTimeout,
 	}
 }
 
@@ -436,8 +439,29 @@ func anonymousNetworkError(err error) string {
 }
 
 type rawHTTPTransport struct {
-	client *http.Client
-	direct bool
+	client         *http.Client
+	direct         bool
+	apiPool        *apiHostPool
+	regPool        *apiHostPool
+	attemptTimeout time.Duration
+	now            func() time.Time
+}
+
+func (t *rawHTTPTransport) poolForHost(host string) *apiHostPool {
+	if t.apiPool.contains(host) {
+		return t.apiPool
+	}
+	if t.regPool.contains(host) {
+		return t.regPool
+	}
+	return nil
+}
+
+func (t *rawHTTPTransport) currentTime() time.Time {
+	if t.now != nil {
+		return t.now()
+	}
+	return time.Now()
 }
 
 func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
@@ -453,11 +477,178 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 	if method == "" {
 		method = http.MethodGet
 	}
-	hreq, err := http.NewRequestWithContext(ctx, method, req.URL, bytes.NewReader(req.Body))
+
+	parsed, err := url.Parse(req.URL)
 	if err != nil {
 		return nil, err
 	}
-	for k, v := range req.Headers {
+	pool := t.poolForHost(parsed.Hostname())
+	if pool == nil {
+		resp, enc, derr := t.doOnce(ctx, method, req.URL, req.Headers, req.Body)
+		if derr == nil && resp != nil {
+			captureNewReleaseContentTypes(ctx, req.URL, maybeGunzip(enc, resp.Body))
+		}
+		return resp, derr
+	}
+
+	candidates := pool.ordered(t.currentTime())
+	if method == http.MethodGet && len(candidates) > 1 {
+		return t.doParallelGET(ctx, req, pool, candidates)
+	}
+	return t.doSequential(ctx, method, req, pool, candidates)
+}
+
+func (t *rawHTTPTransport) doParallelGET(ctx context.Context, req *sdk.Request, pool *apiHostPool, allCandidates []string) (*sdk.Response, error) {
+	if len(allCandidates) > apiHostMaxAttempts*2 {
+		allCandidates = allCandidates[:apiHostMaxAttempts*2]
+	}
+
+	var lastResp *sdk.Response
+	var lastErr error
+	for start := 0; start < len(allCandidates); start += apiHostMaxAttempts {
+		if ctx.Err() != nil {
+			if lastErr != nil {
+				return nil, lastErr
+			}
+			return nil, ctx.Err()
+		}
+		end := min(start+apiHostMaxAttempts, len(allCandidates))
+		wave := allCandidates[start:end]
+		hasNextWave := end < len(allCandidates)
+
+		waveCtx := ctx
+		var waveCancel context.CancelFunc
+		if hasNextWave && t.attemptTimeout > 0 {
+			waveCtx, waveCancel = context.WithTimeout(ctx, t.attemptTimeout)
+		} else {
+			waveCtx, waveCancel = context.WithCancel(ctx)
+		}
+
+		type raceResult struct {
+			host            string
+			rawURL          string
+			contentEncoding string
+			resp            *sdk.Response
+			err             error
+			elapsed         time.Duration
+		}
+
+		ch := make(chan raceResult, len(wave))
+		for _, host := range wave {
+			host := host
+			go func() {
+				targetURL, rerr := rewriteRequestHost(req.URL, host)
+				if rerr != nil {
+					ch <- raceResult{host: host, err: rerr}
+					return
+				}
+				started := t.currentTime()
+				resp, enc, derr := t.doOnce(waveCtx, http.MethodGet, targetURL, req.Headers, req.Body)
+				elapsed := t.currentTime().Sub(started)
+				ch <- raceResult{
+					host:            host,
+					rawURL:          targetURL,
+					contentEncoding: enc,
+					resp:            resp,
+					err:             derr,
+					elapsed:         elapsed,
+				}
+			}()
+		}
+
+		for range len(wave) {
+			res := <-ch
+			if res.err == nil && !shouldFailoverStatus(res.resp.StatusCode) {
+				waveCancel()
+				pool.recordSuccess(res.host, res.elapsed, t.currentTime())
+				captureNewReleaseContentTypes(ctx, res.rawURL, maybeGunzip(res.contentEncoding, res.resp.Body))
+				return res.resp, nil
+			}
+			if ctx.Err() != nil {
+				waveCancel()
+				return nil, ctx.Err()
+			}
+			if res.err != nil {
+				if !errors.Is(res.err, context.Canceled) {
+					pool.recordFailure(res.host, t.currentTime())
+				}
+				lastErr = res.err
+				lastResp = nil
+			} else {
+				pool.recordFailure(res.host, t.currentTime())
+				lastResp = res.resp
+				lastErr = nil
+			}
+		}
+		waveCancel()
+	}
+	if lastResp != nil {
+		return lastResp, nil
+	}
+	return nil, lastErr
+}
+
+func (t *rawHTTPTransport) doSequential(ctx context.Context, method string, req *sdk.Request, pool *apiHostPool, candidates []string) (*sdk.Response, error) {
+	if len(candidates) > apiHostMaxAttempts {
+		candidates = candidates[:apiHostMaxAttempts]
+	}
+
+	var lastResp *sdk.Response
+	var lastErr error
+	for idx, host := range candidates {
+		if ctx.Err() != nil {
+			if lastErr != nil {
+				return nil, lastErr
+			}
+			return nil, ctx.Err()
+		}
+		targetURL, rerr := rewriteRequestHost(req.URL, host)
+		if rerr != nil {
+			return nil, rerr
+		}
+		attemptCtx := ctx
+		var cancel context.CancelFunc
+		// Cap non-final attempts so a stalled node fails over quickly instead of
+		// blocking the whole 30s client timeout.
+		if idx < len(candidates)-1 && t.attemptTimeout > 0 {
+			attemptCtx, cancel = context.WithTimeout(ctx, t.attemptTimeout)
+		}
+		started := t.currentTime()
+		resp, enc, derr := t.doOnce(attemptCtx, method, targetURL, req.Headers, req.Body)
+		elapsed := t.currentTime().Sub(started)
+		if cancel != nil {
+			cancel()
+		}
+		if derr == nil {
+			if !shouldFailoverStatus(resp.StatusCode) {
+				pool.recordSuccess(host, elapsed, t.currentTime())
+				captureNewReleaseContentTypes(ctx, targetURL, maybeGunzip(enc, resp.Body))
+				return resp, nil
+			}
+			pool.recordFailure(host, t.currentTime())
+			lastResp = resp
+			lastErr = nil
+			continue
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		pool.recordFailure(host, t.currentTime())
+		lastErr = derr
+		lastResp = nil
+	}
+	if lastResp != nil {
+		return lastResp, nil
+	}
+	return nil, lastErr
+}
+
+func (t *rawHTTPTransport) doOnce(ctx context.Context, method, rawURL string, reqHeaders map[string]string, reqBody []byte) (*sdk.Response, string, error) {
+	hreq, err := http.NewRequestWithContext(ctx, method, rawURL, bytes.NewReader(reqBody))
+	if err != nil {
+		return nil, "", err
+	}
+	for k, v := range reqHeaders {
 		hreq.Header.Set(k, v)
 	}
 	// The SDK transport disables Go's implicit compression so openhongguo can
@@ -475,16 +666,16 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 			}
 			log.Printf("hongguo: anonymous %s %s (proxy=%s): %s", method, hreq.URL.Hostname(), mode, anonymousNetworkError(err))
 		}
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	contentEncoding := resp.Header.Get("Content-Encoding")
 	headers := make(map[string]string, len(resp.Header))
-	captureNewReleaseContentTypes(ctx, req.URL, maybeGunzip(resp.Header.Get("Content-Encoding"), body))
 	for k, values := range resp.Header {
 		if strings.EqualFold(k, "Set-Cookie") || strings.EqualFold(k, "Cookie") {
 			continue
@@ -504,7 +695,7 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 		Headers:    headers,
 		Body:       body,
 		Cookies:    cookies,
-	}, nil
+	}, contentEncoding, nil
 }
 
 func guestCookieAllowed(value string) bool {
