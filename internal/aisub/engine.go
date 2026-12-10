@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -63,12 +62,7 @@ func (subtitleEngine) TestConfig(ctx context.Context, cfg Config) (string, error
 	return "语音识别接口连接成功", nil
 }
 
-var systemClient = &http.Client{Transport: netproxy.NewTransport(func(req *http.Request) (*url.URL, error) {
-	if req.URL.Hostname() == "localhost" || net.ParseIP(req.URL.Hostname()).IsLoopback() {
-		return nil, nil
-	}
-	return (*netproxy.Resolver)(nil).Proxy(req)
-})}
+var systemClient = &http.Client{Transport: netproxy.NewTransport()}
 
 func configuredClient(base *http.Client) *http.Client {
 	if base == nil {

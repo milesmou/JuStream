@@ -417,7 +417,6 @@ func importPath(p string) (string, bool) {
 // shares with it.
 func (c *Core) importDesktopSettings(raw []byte) error {
 	var d struct {
-		ProxyURL     string   `json:"proxyUrl"`
 		TikTokRegion string   `json:"tiktokRegion"`
 		DanmakuBlock []string `json:"danmakuBlock"`
 	}
@@ -425,9 +424,6 @@ func (c *Core) importDesktopSettings(raw []byte) error {
 		return errors.New("电脑设置读不出来")
 	}
 	patch := map[string]any{}
-	if d.ProxyURL != "" {
-		patch["proxyUrl"] = d.ProxyURL
-	}
 	if d.TikTokRegion != "" {
 		patch["tiktokRegion"] = d.TikTokRegion
 	}

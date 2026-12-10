@@ -951,15 +951,12 @@ dialog[open] {
           <div class="card">
             <div class="card-head">
               <div>
-                <h2 class="card-title">伴侣名称与网络代理</h2>
-                <p class="card-desc">代理与地区配置将同步至已配对的 Android TV 客户端</p>
+                <h2 class="card-title">伴侣名称与基础配置</h2>
+                <p class="card-desc">配置将同步至已配对的 Android TV 客户端</p>
               </div>
             </div>
             <label for="setServerName">伴侣显示名称</label>
             <input id="setServerName" type="text" placeholder="例如：NAS 客厅伴侣">
-
-            <label for="setProxyUrl">HTTP / SOCKS5 代理地址（用于 YouTube / TikTok 等）</label>
-            <input id="setProxyUrl" type="text" class="mono" placeholder="http://192.168.1.2:7890 或 socks5://192.168.1.2:1080">
 
             <label for="setTiktokRegion">TikTok 内容地区代码</label>
             <input id="setTiktokRegion" type="text" class="mono" maxlength="8" placeholder="如 US / JP / KR / TW">
@@ -2077,7 +2074,6 @@ dialog[open] {
   function renderSettings(data) {
     data = data || {};
     $('setServerName').value = data.serverName || '';
-    $('setProxyUrl').value = data.proxyUrl || '';
     $('setTiktokRegion').value = data.tiktokRegion || '';
     syncRegionChips(data.tiktokRegion || '');
 
@@ -2117,7 +2113,6 @@ dialog[open] {
     }
     return {
       serverName: $('setServerName').value.trim(),
-      proxyUrl: $('setProxyUrl').value.trim(),
       tiktokRegion: $('setTiktokRegion').value.trim().toUpperCase(),
       danmakuBlock: parseDanmakuBlock($('setDanmakuBlock').value),
       tts: tts

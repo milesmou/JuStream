@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	mygonetproxy "github.com/egoist/mygo/netproxy"
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/hub"
@@ -256,7 +255,7 @@ func (a *app) pluginsDir() string {
 	return pluginsDirForProfileDir(filepath.Dir(a.settingsFile))
 }
 
-func (a *app) initPluginRegistryForSettingsFile(file, proxyURL string) *plugin.Registry {
+func (a *app) initPluginRegistryForSettingsFile(file string) *plugin.Registry {
 	if a == nil {
 		return defaultPluginReg
 	}
@@ -265,7 +264,6 @@ func (a *app) initPluginRegistryForSettingsFile(file, proxyURL string) *plugin.R
 		reg, err := plugin.NewRegistry(plugin.RegistryOptions{
 			PluginsDir: pluginsDirForProfileDir(profileDir),
 			ProfileDir: profileDir,
-			ProxyURL:   strings.TrimSpace(proxyURL),
 		})
 		if err == nil {
 			a.pluginReg = reg
@@ -282,7 +280,6 @@ func (a *app) ensurePluginRegistry() *plugin.Registry {
 		reg, err := plugin.NewRegistry(plugin.RegistryOptions{
 			PluginsDir: a.pluginsDir(),
 			ProfileDir: a.pluginProfileDir(),
-			ProxyURL:   strings.TrimSpace(a.proxyURL),
 		})
 		if err != nil {
 			reg, _ = plugin.NewRegistry(plugin.RegistryOptions{})
@@ -537,7 +534,6 @@ type pluginApp struct {
 	manifest plugin.Manifest
 	inst     plugin.Instance
 	hist     *plugin.HistoryStore
-	proxyURL string
 	img      *images
 
 	root  pluginRootKind
@@ -601,13 +597,12 @@ type pluginApp struct {
 	player              *pluginPlayer
 }
 
-func newPluginApp(id string, manifest plugin.Manifest, inst plugin.Instance, hist *plugin.HistoryStore, proxyURL string) *pluginApp {
+func newPluginApp(id string, manifest plugin.Manifest, inst plugin.Instance, hist *plugin.HistoryStore) *pluginApp {
 	p := &pluginApp{
 		id:           id,
 		manifest:     manifest,
 		inst:         inst,
 		hist:         hist,
-		proxyURL:     strings.TrimSpace(proxyURL),
 		homeSeenSec:  map[string]bool{},
 		catFilters:   map[string]string{},
 		catalog:      newPluginCardList(),
@@ -752,19 +747,8 @@ func (p *pluginApp) initImages(a *app) {
 	if p == nil {
 		return
 	}
-	direct := strings.EqualFold(p.manifest.Network.ProxyPolicy, "direct") || (!strings.EqualFold(p.manifest.Network.ProxyPolicy, "system") && strings.TrimSpace(p.proxyURL) == "")
-	var tr http.RoundTripper
-	if !direct {
-		var res netproxy.Resolver
-		if res.Set(p.proxyURL) == nil {
-			tr = netproxy.NewTransport(res.Proxy)
-		}
-	}
-	if tr == nil {
-		tr = mygonetproxy.Transport().Clone()
-	}
 	hc := &http.Client{
-		Transport: tr,
+		Transport: netproxy.NewTransport(),
 		Timeout:   15 * time.Second,
 	}
 	referer := strings.TrimSpace(p.manifest.Network.ImageReferer)
@@ -852,7 +836,7 @@ func (a *app) ensurePlugin(id string) *pluginApp {
 		}
 		return existing
 	}
-	p := newPluginApp(id, m, inst, hist, a.proxyURL)
+	p := newPluginApp(id, m, inst, hist)
 	p.initImages(a)
 	a.plugins[id] = p
 	return p

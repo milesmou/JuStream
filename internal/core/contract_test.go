@@ -51,7 +51,6 @@ func contractFixtures() map[string]any {
 			DeviceID:        "android-tv-uuid",
 			DeviceName:      "客厅电视",
 			AppVersion:      "0.2.87-tv",
-			SystemProxy:     "",
 			EnableRemoteWeb: true,
 			APIPort:         0,
 			RemotePort:      0,
@@ -79,7 +78,6 @@ func contractFixtures() map[string]any {
 			Ready:       true,
 			SignedIn:    false,
 			NeedsLogin:  false,
-			NeedsProxy:  false,
 		},
 		"modesResponse": map[string]any{
 			"modes": []ModeInfo{
@@ -334,9 +332,6 @@ func contractFixtures() map[string]any {
 				ModeBili: {SignedIn: true, Account: "user1", CanQR: true, CanImport: false},
 				ModeLive: {SignedIn: false, Account: "", CanQR: false, CanImport: true},
 			},
-		},
-		"proxyUpdate": map[string]any{
-			"proxyUrl": "http://127.0.0.1:7890",
 		},
 		"readChapter": ReadChapter{
 			BookID: "7200000000000000001", BookTitle: "四季", ItemID: "7200000000000000102", Title: "第二章 落雪",

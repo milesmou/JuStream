@@ -88,7 +88,6 @@ const (
 	EvRemoteSearch      = "remote.search"
 	EvRemoteOpen        = "remote.open"
 	EvRemoteSourceAdded = "remote.source_added"
-	EvRemoteProxy       = "remote.proxy_updated"
 	EvRemoteKey         = "remote.key"
 	EvHandoff           = "companion.handoff"
 	EvCompanionStatus   = "companion.status"

@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	mygonetproxy "github.com/egoist/mygo/netproxy"
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/aisub"
 	"douyin/internal/fq"
 	livepkg "douyin/internal/live"
+	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
 	"douyin/internal/xm"
 )
@@ -78,7 +78,6 @@ func (s *settings) keepLocal(from settings) {
 	s.FQSidecarChapterPath = from.FQSidecarChapterPath
 	s.ExtPlayerPath = from.ExtPlayerPath
 	s.DownloadDir = from.DownloadDir
-	s.ProxyURL = from.ProxyURL
 	s.Companion = from.Companion
 	var cfg, local aisub.Config
 	if s.AISub != nil {
@@ -278,7 +277,7 @@ func (d davClient) do(ctx context.Context, method string, u *url.URL, body []byt
 	}
 	client := d.http
 	if client == nil {
-		client = &http.Client{Transport: mygonetproxy.Transport().Clone()}
+		client = &http.Client{Transport: netproxy.NewTransport()}
 	}
 	if method != http.MethodGet {
 		dav := *client
@@ -1242,8 +1241,8 @@ func (a *app) webdavRestore() {
 	win := a.win
 	includeFQ := !a.backup.dav.SyncFanqieOff
 	detail := onOff(includeFQ,
-		"登录信息、密钥、代理和这台电脑专属的设置不会变；番茄书架与自定义书源会按合并方式恢复，不会清空本地记录。",
-		"登录信息、密钥、代理和这台电脑专属的设置不会变。")
+		"登录信息、密钥和这台电脑专属的设置不会变；番茄书架与自定义书源会按合并方式恢复，不会清空本地记录。",
+		"登录信息、密钥和这台电脑专属的设置不会变。")
 	go func() {
 		r, err := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent:       win,
@@ -1303,7 +1302,7 @@ func (a *app) backupInlineRows(c *ui.Context, row func(string, string, func()), 
 			}
 		})
 	}
-	row("本地设置文件", "跨平台导出或导入配置（不含登录信息、密钥和代理）", func() {
+	row("本地设置文件", "跨平台导出或导入配置（不含登录信息与密钥）", func() {
 		ui.Row(c).Gap(8).Children(func() {
 			button("export", "导出", "导出中…", a.exportSettings)
 			button("import", "导入", "导入中…", a.importSettings)

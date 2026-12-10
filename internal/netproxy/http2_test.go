@@ -26,7 +26,7 @@ func BenchmarkPlatformHTTPBurst(b *testing.B) {
 		name string
 		tr   *http.Transport
 	}{
-		{"netproxy", netproxy.NewTransport(nil)},
+		{"netproxy", netproxy.NewTransport()},
 		{"bili", bili.New(bili.Config{Direct: true}).MediaClient().Transport.(*http.Transport)},
 		{"rr", rr.New(rr.Config{Direct: true}).MediaClient().Transport.(*http.Transport)},
 		{"hg", hongguo.MediaClient().Transport.(*http.Transport)},

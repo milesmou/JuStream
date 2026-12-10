@@ -142,7 +142,6 @@ data class ModeInfo(
     val ready: Boolean = true,
     val signedIn: Boolean = false,
     val needsLogin: Boolean = false,
-    val needsProxy: Boolean = false,
     val capabilities: List<String> = emptyList(),
     val iconUrl: String = "",
     val isPlugin: Boolean = false,
@@ -612,7 +611,6 @@ data class QrPoll(
 data class TvSettings(
     val theme: String = "dark",
     @SerialName("oledBlack") val oledPureBlack: Boolean = false,
-    val proxyUrl: String = "",
     val skipLive: Boolean = false,
     @SerialName("autoNext") val autoplayNext: Boolean = true,
     @SerialName("danmaku") val danmakuEnabled: Boolean = true,
@@ -696,9 +694,6 @@ data class CompanionStatus(
 )
 
 @Serializable
-data class ProxyUpdate(val proxyUrl: String)
-
-@Serializable
 data class ErrorDetail(val code: String = "", val message: String = "", val action: ErrorAction = ErrorAction.NONE)
 
 @Serializable
@@ -708,7 +703,6 @@ data class ErrorBody(val error: ErrorDetail = ErrorDetail())
 enum class ErrorAction {
     @SerialName("none") NONE,
     @SerialName("login") LOGIN,
-    @SerialName("proxy") PROXY,
     @SerialName("companion") COMPANION,
     @SerialName("retry") RETRY,
 }
@@ -719,7 +713,6 @@ data class CoreStartConfig(
     val deviceId: String,
     val deviceName: String,
     val appVersion: String,
-    val systemProxy: String = "",
     val enableRemoteWeb: Boolean = true,
     val apiPort: Int = 0,
     val remotePort: Int = 0,

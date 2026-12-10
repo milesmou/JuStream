@@ -2,10 +2,6 @@ package dev.margbug.mydouyin.tv.core
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.LinkProperties
-import android.net.Network
-import android.net.ProxyInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -97,7 +93,6 @@ internal enum class WebLoginSite(
 
 /**
  * Android capabilities the Go core asks for (contract §4.1 "Reverse Bridge"):
- * the system HTTP proxy, pushed to `POST /api/v1/native/proxy` at startup and on changes on API 24+, and
  * `webview.eval` requests arriving on `WS /api/v1/native/bridge`.
  */
 class NativeReverseBridge(
@@ -105,42 +100,19 @@ class NativeReverseBridge(
     private val client: CoreClient,
     private val scope: CoroutineScope,
 ) {
-    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    private var lastProxy: String? = null
     private var bridgeJob: Job? = null
-    private val proxyCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-            publishProxy(proxyUrl(linkProperties.httpProxy))
-        }
-        override fun onLost(network: Network) {
-            publishProxy(currentProxy(context))
-        }
-    }
 
     fun start() {
-        publishProxy(currentProxy(context))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            runCatching { connectivity?.registerDefaultNetworkCallback(proxyCallback) }
-        }
         bridgeJob = scope.launch { runBridge() }
     }
 
     fun stop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            runCatching { connectivity?.unregisterNetworkCallback(proxyCallback) }
-        }
         bridgeJob?.cancel()
         Handler(Looper.getMainLooper()).post {
             webView?.destroy()
             webView = null
             pageUrl = null
         }
-    }
-
-    private fun publishProxy(proxy: String) {
-        if (proxy == lastProxy) return
-        lastProxy = proxy
-        scope.launch { runCatching { client.reportProxy(proxy) } }
     }
 
     private suspend fun runBridge() {
@@ -295,21 +267,6 @@ class NativeReverseBridge(
     }
 
     companion object {
-        fun currentProxy(context: Context): String {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                return proxyUrl(connectivity?.defaultProxy)
-            }
-            val host = System.getProperty("http.proxyHost")?.takeIf { it.isNotBlank() } ?: return ""
-            val port = System.getProperty("http.proxyPort")?.toIntOrNull() ?: return ""
-            return if (port > 0) "http://$host:$port" else ""
-        }
-
-        fun proxyUrl(info: ProxyInfo?): String {
-            val host = info?.host?.takeIf { it.isNotBlank() } ?: return ""
-            return if (info.port > 0) "http://$host:${info.port}" else ""
-        }
-
         private const val JS_CALLBACK = "__mydouyinBridge"
 
         /** The first Chrome whose JavaScript has both async functions (55) and `catch {}` (66). */

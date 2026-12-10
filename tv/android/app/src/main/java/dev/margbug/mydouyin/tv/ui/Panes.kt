@@ -935,8 +935,6 @@ private fun LazyListScope.platformAccountSettingsItems(
             }
         }
     }
-    item { SettingsHeader("网络与代理") }
-    item { SettingRow("代理", s.proxyUrl.ifEmpty { "跟随系统" } + " · 用手机修改") { vm.openPhoneRemote() } }
     if (vis.accountModes.isNotEmpty()) {
         item { SettingsHeader("平台账号") }
         items(vis.accountModes, key = { "acct-${it.id}" }) { m -> // MyTV has no account

@@ -174,9 +174,6 @@ class ContractJsonTest {
         val sent = CoreJson.parseToJsonElement(CoreJson.encodeToString(ReadProgress.serializer(), fixture("readProgress", ReadProgress.serializer())))
         assertEquals(fixtures["readProgress"], sent)
 
-        val proxy = fixture("proxyUpdate", ProxyUpdate.serializer())
-        assertEquals("http://127.0.0.1:7890", proxy.proxyUrl)
-
         val peers = fixture("companionPeers", CompanionPeers.serializer())
         val peer: CompanionPeer = peers.peers.single()
         assertEquals("peer-1", peer.id)
@@ -213,7 +210,6 @@ class ContractJsonTest {
             """{"type":"remote.open","payload":{"source":"ximalaya","id":"12580785:98765432"}}""" to CoreEvent.RemoteOpen(Mode.XIMALAYA, "12580785:98765432"),
             """{"type":"remote.open","payload":{"source":"dongpian","id":"av_Rc6xUdcbw0rx"}}""" to CoreEvent.RemoteOpen(Mode.DONGPIAN, "av_Rc6xUdcbw0rx"),
             """{"type":"remote.source_added","payload":{"kind":"sub","name":"饭太硬"}}""" to CoreEvent.SourceAdded("sub", "饭太硬"),
-            """{"type":"remote.proxy_updated","payload":{"proxyUrl":"http://10.0.0.2:7890"}}""" to CoreEvent.ProxyUpdated("http://10.0.0.2:7890"),
             """{"type":"remote.key","payload":{"key":"play_pause"}}""" to CoreEvent.RemoteKeyPressed("play_pause"),
             """{"type":"companion.status","payload":{"paired":true,"online":true,"peerName":"书房"}}""" to CoreEvent.CompanionChanged(true, true, "书房"),
             """{"type":"auth.updated","payload":{"mode":"bili","signedIn":true,"account":"u"}}""" to CoreEvent.AuthUpdated(Mode.BILI, true, "u"),

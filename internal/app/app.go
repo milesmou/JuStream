@@ -687,8 +687,6 @@ type app struct {
 	// MyTikTok's state (platform.go, tt_web.go).
 	tt                   *tiktok.Client
 	ttWeb                ttWeb
-	proxyURL             string
-	proxyDraft           string
 	ttRegion             string
 	ttFeed               *page
 	ttFollow             *page
@@ -706,7 +704,6 @@ type app struct {
 	fetchSubtitle        func(string) ([]tiktok.SubtitleCue, error)
 	translateCues        func([]tiktok.SubtitleCue, string) ([]tiktok.SubtitleCue, error)
 	translateText        func(string, string) (string, error)
-	hgDirect             bool
 	hgSignerURL          string
 	hgSignerToken        string
 	hgFeedScope          string // what 红果刷剧 plays, one of hgFeedScopes' values (#62)

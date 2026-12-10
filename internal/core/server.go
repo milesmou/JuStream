@@ -17,7 +17,6 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"douyin/internal/hub"
-	"douyin/internal/netproxy"
 )
 
 const version = "tvcore-1"
@@ -92,7 +91,6 @@ func (c *Core) routes() http.Handler {
 	mode("POST /api/v1/auth/{mode}/logout", c.logout)
 	h("GET /api/v1/settings", c.getSettings)
 	mode("PUT /api/v1/settings", c.putSettings)
-	h("POST /api/v1/native/proxy", c.nativeProxy)
 	h("GET /api/v1/companion/discover", c.compDiscover)
 	h("POST /api/v1/companion/pair", c.compPair)
 	h("DELETE /api/v1/companion/pair", c.compUnpair)
@@ -175,15 +173,10 @@ func (c *Core) modeInfo(ctx context.Context, m Mode) ModeInfo {
 	a := c.signInMode(m)
 	if a == nil {
 		info.Ready = true
-		if pm, ok := c.pluginManifest(m); ok {
-			info.NeedsProxy = pm.Network.ProxyPolicy == "proxy"
-		} else {
-			info.NeedsProxy = m == ModeYouTube || m == ModeTikTok
-		}
 		return info
 	}
 	live := a.Info(ctx)
-	info.Ready, info.SignedIn, info.NeedsLogin, info.NeedsProxy = live.Ready, live.SignedIn, live.NeedsLogin, live.NeedsProxy
+	info.Ready, info.SignedIn, info.NeedsLogin = live.Ready, live.SignedIn, live.NeedsLogin
 	return info
 }
 
@@ -819,46 +812,8 @@ func (c *Core) putSettings(r *http.Request) (any, error) {
 	return c.applySettings(raw)
 }
 
-// applySettings patches the settings and hands a changed proxy to the
-// modes already built.
+// applySettings patches the settings.
 func (c *Core) applySettings(patch []byte) (Settings, error) {
-	var probe struct {
-		ProxyURL *string `json:"proxyUrl"`
-	}
-	_ = json.Unmarshal(patch, &probe)
-	if probe.ProxyURL != nil {
-		if _, err := netproxy.Parse(*probe.ProxyURL); err != nil {
-			return Settings{}, errBadRequest(err.Error())
-		}
-	}
-	old, cur, err := c.env.settings.Patch(patch)
-	if err != nil {
-		return cur, err
-	}
-	if old.ProxyURL != cur.ProxyURL {
-		if c.plugins != nil {
-			_ = c.plugins.SetProxy(cur.ProxyURL)
-		}
-		for _, l := range c.snapshotLazyModes() {
-			if a := l.loaded(); a != nil {
-				if _, isPlugin := a.(*pluginMode); !isPlugin {
-					_ = a.SetProxy(cur.ProxyURL)
-				}
-			}
-		}
-	}
-	return cur, nil
-}
-
-func (c *Core) nativeProxy(r *http.Request) (any, error) {
-	var body struct {
-		ProxyURL string `json:"proxyUrl"`
-	}
-	if err := decodeBody(r, &body); err != nil {
-		return nil, err
-	}
-	if err := netproxy.SetRuntimeSystemProxy(body.ProxyURL); err != nil {
-		return nil, errBadRequest(err.Error())
-	}
-	return map[string]bool{"ok": true}, nil
+	_, cur, err := c.env.settings.Patch(patch)
+	return cur, err
 }

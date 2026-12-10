@@ -46,9 +46,6 @@ func newHubApp(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.SetProxy("http://127.0.0.1:1"); err != nil {
-		t.Fatal(err)
-	}
 	a.tt = tt
 	return a
 }

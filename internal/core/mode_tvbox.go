@@ -91,7 +91,7 @@ type tvboxSession struct {
 
 func newTVBoxMode(e *env) (adapter, error) {
 	dir := filepath.Join(e.profileDir, "tvbox")
-	svc := tvbox.New(tvbox.Config{ProfileDir: dir, ProxyURL: strings.TrimSpace(e.settings.Get().ProxyURL)})
+	svc := tvbox.New(tvbox.Config{ProfileDir: dir})
 	t := &tvboxMode{
 		e:           e,
 		svc:         svc,
@@ -111,8 +111,6 @@ func newTVBoxMode(e *env) (adapter, error) {
 }
 
 func (t *tvboxMode) Info(context.Context) ModeInfo { return ModeInfo{Ready: true} }
-
-func (t *tvboxMode) SetProxy(raw string) error { return t.svc.SetProxy(strings.TrimSpace(raw)) }
 
 // Trim drops every cache; the next call fetches again.
 func (t *tvboxMode) Trim() {

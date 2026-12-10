@@ -263,7 +263,7 @@ func (d *subtitleDownmix) emit(at time.Duration, samples []float32, emit func(ti
 	return len(d.pcm) == 0 || emit(first, d.pcm)
 }
 
-var subtitleMediaClient = &http.Client{Transport: netproxy.NewTransport((*netproxy.Resolver)(nil).Proxy)}
+var subtitleMediaClient = &http.Client{Transport: netproxy.NewTransport()}
 
 var subtitleProxyClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

@@ -654,7 +654,7 @@ class AppViewModel internal constructor(
         core = CoreUi.Starting
         viewModelScope.launch {
             val app = getApplication<Application>()
-            when (val r = CoreRuntime.start(app, NativeReverseBridge.currentProxy(app))) {
+            when (val r = CoreRuntime.start(app)) {
                 is CoreStart.LibraryMissing -> core = CoreUi.Missing(r.reason)
                 is CoreStart.Failed -> core = CoreUi.Failed(r.message)
                 is CoreStart.Ready -> {
@@ -832,7 +832,6 @@ class AppViewModel internal constructor(
                 feeds.keys.filter { it.startsWith("${Mode.TVBOX.id}/") }.forEach(feeds::remove)
                 if (mode == Mode.TVBOX) loadChannels(Mode.TVBOX)
             }
-            is CoreEvent.ProxyUpdated -> showToast(if (event.proxyUrl.isEmpty()) "已关闭代理" else "代理已更新：${event.proxyUrl}")
             is CoreEvent.RemoteKeyPressed -> _injectKeys.tryEmit(event.key)
             is CoreEvent.Handoff -> {
                 leaveOverlays()
@@ -900,7 +899,6 @@ class AppViewModel internal constructor(
         val detail = (e as? CoreException)?.detail
         val hint = when (detail?.action) {
             ErrorAction.LOGIN -> "（到 设置 → 平台与账号 扫码登录）"
-            ErrorAction.PROXY -> if (detail.code == "youtube_verification") "" else "（需要代理：手机扫码助手里填写）"
             ErrorAction.COMPANION -> "（需要桌面伴侣在线）"
             else -> if (detail?.code == NEED_SOURCE) "（MyTV → 片源，或用手机扫码助手粘贴订阅）" else ""
         }

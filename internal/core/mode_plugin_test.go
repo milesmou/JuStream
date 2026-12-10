@@ -607,22 +607,7 @@ func TestModePluginDongpianVerticalSliceAndEndpoints(t *testing.T) {
 		t.Fatalf("detail resume = route:%q ep:%d pos:%d", det.ResumeRouteID, det.ResumeEpisodeIndex, det.ResumePositionSec)
 	}
 
-	// 8. Proxy reconfiguration, Cookie ImportAuth, and Logout
-	var patched Settings
-	if st := call(t, c, "PUT", "/api/v1/settings", map[string]any{"proxyUrl": "http://127.0.0.1:7890"}, &patched); st != http.StatusOK {
-		t.Fatalf("patch proxy status = %d", st)
-	}
-	fake.mu.Lock()
-	reconfigs := len(fake.reconfigs)
-	lastProxy := ""
-	if reconfigs > 0 {
-		lastProxy = fake.reconfigs[reconfigs-1].ProxyURL
-	}
-	fake.mu.Unlock()
-	if reconfigs == 0 || lastProxy != "http://127.0.0.1:7890" {
-		t.Fatalf("SetProxy did not reconfigure plugin instance: count=%d proxy=%q", reconfigs, lastProxy)
-	}
-
+	// 8. Cookie ImportAuth and Logout
 	var imported AuthState
 	if st := call(t, c, "POST", "/api/v1/auth/dongpian/import", map[string]string{"cookie": "ai_movie_session=sess_tok_123"}, &imported); st != http.StatusOK || !imported.SignedIn || imported.Account != "懂片影迷" || !imported.CanImport || imported.CanQR {
 		t.Fatalf("import auth: st=%d state=%+v", st, imported)

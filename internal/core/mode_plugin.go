@@ -142,24 +142,11 @@ func (p *pluginMode) label() string {
 }
 
 func (p *pluginMode) Info(ctx context.Context) ModeInfo {
-	m := p.manifest()
 	return ModeInfo{
 		Ready:      true,
 		SignedIn:   p.Auth(ctx).SignedIn,
 		NeedsLogin: false,
-		NeedsProxy: m.Network.ProxyPolicy == "proxy",
 	}
-}
-
-func (p *pluginMode) SetProxy(raw string) error {
-	proxyURL := strings.TrimSpace(raw)
-	m := p.manifest()
-	return p.inst.Reconfigure(plugin.RuntimeConfig{
-		BaseURL:    m.Network.BaseURL,
-		ProfileDir: p.e.profileDir,
-		ProxyURL:   proxyURL,
-		Direct:     strings.EqualFold(m.Network.ProxyPolicy, "direct") || (!strings.EqualFold(m.Network.ProxyPolicy, "system") && proxyURL == ""),
-	})
 }
 
 func (p *pluginMode) Trim() {

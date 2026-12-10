@@ -57,7 +57,6 @@ type ModeInfo struct {
 	Ready        bool     `json:"ready"`
 	SignedIn     bool     `json:"signedIn"`
 	NeedsLogin   bool     `json:"needsLogin"`
-	NeedsProxy   bool     `json:"needsProxy"`
 	Capabilities []string `json:"capabilities,omitempty"`
 	IconURL      string   `json:"iconUrl,omitempty"`
 	IsPlugin     bool     `json:"isPlugin,omitempty"`

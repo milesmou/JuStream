@@ -66,7 +66,7 @@ func newWebClient(webBase, searchBase string, hc *http.Client, customHC bool, li
 }
 
 func (w *webClient) buildGuardedFontClient(allowIP func(netip.Addr) bool) *http.Client {
-	tr := netproxy.NewTransport(nil)
+	tr := netproxy.NewTransport()
 	tr.DialContext = newGuardedDialContext(allowIP)
 	return &http.Client{
 		Transport:     tr,

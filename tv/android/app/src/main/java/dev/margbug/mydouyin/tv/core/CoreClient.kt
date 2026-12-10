@@ -192,7 +192,6 @@ class CoreClient(
 
     suspend fun settings(): TvSettings = get(v1("settings"))
     suspend fun saveSettings(settings: TvSettings): TvSettings = send("PUT", v1("settings"), json(settings))
-    suspend fun reportProxy(proxyUrl: String) { post<ProxyUpdate, Unit>(v1("native", "proxy"), ProxyUpdate(proxyUrl)) }
 
     // --- companion ---
 

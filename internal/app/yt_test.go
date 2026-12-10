@@ -709,17 +709,6 @@ func TestYTProxyPropagationAndDeviceOAuthLogin(t *testing.T) {
 	a.applyMode(modeYouTube)
 	tt.Frame()
 
-	// Shared overseas proxy propagates to YouTube service.
-	if err := a.applyProxySetting("http://127.0.0.1:10808"); err != nil {
-		t.Fatalf("applyProxySetting: %v", err)
-	}
-	svc.mu.Lock()
-	gotProxies := append([]string(nil), svc.proxies...)
-	svc.mu.Unlock()
-	if len(gotProxies) == 0 || gotProxies[len(gotProxies)-1] != "http://127.0.0.1:10808" {
-		t.Fatalf("expected proxy propagated to yt.Service, got %v", gotProxies)
-	}
-
 	// Zero-friction Device OAuth2 login flow: open modal -> click browser button -> auto-poll login.
 	a.yt.authPollInterval = 15 * time.Millisecond
 	a.ytOpenLogin()

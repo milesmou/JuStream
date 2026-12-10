@@ -62,7 +62,6 @@ type settings struct {
 	DockOrder          []string      `json:"dockOrder,omitempty"`   // Douyin's sidebar order by dyDockID; nil for default (#449)
 	HiddenDock         []string      `json:"hiddenDock,omitempty"`  // Douyin's hidden sidebar entries (#449)
 	EdgeDockOff        bool          `json:"edgeDockOff,omitempty"` // the window's left edge brings no mode dock out
-	HGDirect           *bool         `json:"hgDirect,omitempty"`
 	HGSignerURL        string        `json:"hgSignerURL,omitempty"`
 	HGSignerToken      string        `json:"hgSignerToken,omitempty"`
 	HGFeedScope        string        `json:"hgFeedScope,omitempty"`        // what 红果刷剧 plays: "" for all, 真人剧 or 漫剧
@@ -76,7 +75,6 @@ type settings struct {
 	DownloadDir        string        `json:"downloadDir,omitempty"`        // 下载位置, "" for the system's Downloads (#366)
 	DownloadCover      bool          `json:"downloadCover,omitempty"`      // 下载时保存封面 (#473)
 	DownloadDanmakuSub bool          `json:"downloadDanmakuSub,omitempty"` // 下载时保存字幕与弹幕 (#473)
-	ProxyURL           string        `json:"proxyUrl,omitempty"`           // TikTok's proxy, http(s):// or socks5://; "" finds the system's
 	TikTokRegion       string        `json:"tiktokRegion,omitempty"`       // e.g. "US", "JP", "GB"
 	Subtitles          *bool         `json:"subtitles,omitempty"`          // nil or true shows WebVTT subtitles on TikTok
 	SubTranslate       *bool         `json:"subTranslate,omitempty"`       // nil or true translates non-Chinese subtitles to Chinese
@@ -143,13 +141,6 @@ type settings struct {
 }
 
 func (s settings) equal(other settings) bool {
-	d1, d2 := true, true
-	if s.HGDirect != nil {
-		d1 = *s.HGDirect
-	}
-	if other.HGDirect != nil {
-		d2 = *other.HGDirect
-	}
 	eqBoolPtr := func(a, b *bool, def bool) bool {
 		va, vb := def, def
 		if a != nil {
@@ -216,7 +207,6 @@ func (s settings) equal(other settings) bool {
 		slices.Equal(s.DockOrder, other.DockOrder) &&
 		slices.Equal(s.HiddenDock, other.HiddenDock) &&
 		s.EdgeDockOff == other.EdgeDockOff &&
-		d1 == d2 &&
 		s.HGSignerURL == other.HGSignerURL &&
 		s.HGSignerToken == other.HGSignerToken &&
 		s.HGFeedScope == other.HGFeedScope &&
@@ -228,7 +218,6 @@ func (s settings) equal(other settings) bool {
 		s.DownloadDir == other.DownloadDir &&
 		s.DownloadCover == other.DownloadCover &&
 		s.DownloadDanmakuSub == other.DownloadDanmakuSub &&
-		s.ProxyURL == other.ProxyURL &&
 		s.TikTokRegion == other.TikTokRegion &&
 		eqBoolPtr(s.Subtitles, other.Subtitles, true) &&
 		eqBoolPtr(s.SubTranslate, other.SubTranslate, true) &&
@@ -300,10 +289,6 @@ func (a *app) loadSettings(file string) {
 		a.toast = "设置没读出来：" + err.Error()
 	}
 	setUILang(s.Lang)
-	hgDirect := true
-	if s.HGDirect != nil {
-		hgDirect = *s.HGDirect
-	}
 	a.autoNext, a.dmOff, a.quality, a.liveQuality, a.upd.auto = s.AutoNext, !s.Danmaku, s.Quality, s.LiveQuality, s.AutoUpdate
 	a.reverseNext, a.followLatest, a.searchVideos = s.ReverseNext, s.FollowLatest, s.SearchVideos
 	a.setSkipLive(s.SkipLive)
@@ -322,7 +307,7 @@ func (a *app) loadSettings(file string) {
 	a.setDanmakuBlock(s.DanmakuBlock)
 	a.pluginMarketURLs = slices.Clone(s.PluginMarketURLs)
 	a.pluginAutoUpdate = s.PluginAutoUpdate
-	reg := a.initPluginRegistryForSettingsFile(file, s.ProxyURL)
+	reg := a.initPluginRegistryForSettingsFile(file)
 	a.orbit.theme = s.Theme
 	a.modes = parseModeLayoutWithRegistry(s.ModeOrder, s.HiddenModes, reg)
 	if m, ok := parseSupportedAppModeWith(s.Mode, reg); ok && !a.modes.isHidden(m) {
@@ -342,7 +327,6 @@ func (a *app) loadSettings(file string) {
 		a.launchPage = launchPages[0].value
 	}
 	a.dyDock = parseDyDockLayout(s.DockOrder, s.HiddenDock)
-	a.hgDirect = hgDirect
 	a.hgSignerURL = strings.TrimSpace(s.HGSignerURL)
 	a.hgSignerToken = strings.TrimSpace(s.HGSignerToken)
 	if slices.ContainsFunc(hgFeedScopes, func(sc struct{ label, value string }) bool { return sc.value == s.HGFeedScope }) {
@@ -457,11 +441,6 @@ func (a *app) loadSettings(file string) {
 	a.fqSidecarChapterPath = strings.TrimSpace(s.FQSidecarChapterPath)
 	a.applyFQTTSSettings(s.FQTTS)
 	a.applyTikTokRegion(s.TikTokRegion)
-	if s.ProxyURL != "" {
-		if err := a.applyProxySetting(s.ProxyURL); err != nil {
-			a.toast = "代理设置无效：" + err.Error()
-		}
-	}
 	a.backup.dav = loadWebDAV(webdavFile(file))
 	a.backup.saved = a.backup.dav
 	a.settingsFile, a.saved = file, a.current()
@@ -469,7 +448,6 @@ func (a *app) loadSettings(file string) {
 
 // current is the settings as they are now.
 func (a *app) current() settings {
-	hgDirect := a.hgDirect
 	dm := a.danmakuStyle()
 	region := a.ttRegion
 	if region == "" || region == "US" {
@@ -546,7 +524,6 @@ func (a *app) current() settings {
 		HiddenModes:        hiddenModes,
 		DockOrder:          dockOrder,
 		HiddenDock:         hiddenDock,
-		HGDirect:           &hgDirect,
 		HGSignerURL:        strings.TrimSpace(a.hgSignerURL),
 		HGSignerToken:      strings.TrimSpace(a.hgSignerToken),
 		HGFeedScope:        a.hgFeedScope,
@@ -560,7 +537,6 @@ func (a *app) current() settings {
 		DownloadDir:        customDownloadDir(),
 		DownloadCover:      a.dl.saveCover,
 		DownloadDanmakuSub: a.dl.saveDanmakuSub,
-		ProxyURL:           a.proxyURL,
 		TikTokRegion:       region,
 		Subtitles:          subs,
 		SubTranslate:       subTr,
@@ -1547,15 +1523,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					a.subTranslateOff = !trOn
 				}
 			})
-			proxyNote := "自动（系统代理）"
-			if strings.TrimSpace(a.proxyURL) != "" {
-				proxyNote = a.proxyURL
-			}
-			s.row("海外网络代理", proxyNote, func() {
-				if ui.Button(c.Key("tt-jump-network"), tl("前往网络设置")).Clicked() {
-					a.openSettings(settingsNetwork)
-				}
-			})
 		})
 
 	case modeHongguo:
@@ -1575,11 +1542,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			s.breadcrumb = "各模式专属 · 红果"
 		}
 		s.group("红果网络与签名", func() {
-			s.row("红果绕过系统代理", "红果接口与视频直连", func() {
-				if ui.Switch(c.Key("hgDirect"), &a.hgDirect).Label(tl("红果直连开关")).Changed() {
-					a.reconfigureHG()
-				}
-			})
 			s.row("红果匿名设备", "拉取异常时可重置匿名设备标识", func() {
 				b := ui.Button(c.Key("hg-reset-device"), tl(onOff(a.hgResetBusy, "重置中…", "重置")))
 				if a.hgResetBusy {
@@ -1982,34 +1944,6 @@ func (a *app) settingsLookBody(s *settingsUI) {
 
 func (a *app) settingsNetworkBody(s *settingsUI) {
 	c := s.c
-	s.group("海外网络分流", func() {
-		s.row("海外网络代理", "TikTok、YouTube 与 MyTV 共用，留空自动检测系统代理，支持 http:// 与 socks5://", func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c.Key("proxyUrl"), &a.proxyDraft).Width(172).Height(28).
-					Placeholder(tl("自动（系统代理）")).Label(tl("海外网络代理"))
-				if ui.Button(c.Key("proxyApply"), tl("应用")).Clicked() {
-					if err := a.applyProxySetting(a.proxyDraft); err != nil {
-						a.toast = err.Error()
-					} else if a.proxyURL == "" {
-						a.toast = "海外代理改回自动检测系统代理"
-					} else {
-						a.toast = "海外代理已生效：" + a.proxyURL
-					}
-				}
-			})
-		})
-		s.row("代理生效范围", "TikTok · YouTube · MyTV（海外请求与媒体流）", func() {
-			ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(pal.accent.Alpha(0.14)).Children(func() {
-				ui.Text(c, tl("走代理")).FontSize(11.5).FontWeight(500).TextColor(pal.accent).SingleLine()
-			})
-		})
-		s.row("国内直连模式", "抖音 · 红果短剧 · 哔哩哔哩 · 人人视频 · 聚合直播 · 番茄小说 · 喜马拉雅", func() {
-			ui.Row(c).Height(22).PaddingX(8).Radius(6).AlignItems(ui.Center).Background(tvOKColor.Alpha(0.14)).Children(func() {
-				ui.Text(c, tl("直连")).FontSize(11.5).FontWeight(500).TextColor(tvOKColor).SingleLine()
-			})
-		})
-	})
-
 	s.group("跨设备协同", func() {
 		compPill := onOff(a.comp.on, "运行中", "未开启")
 		s.disclosure("companion", "客厅电视伴侣", "局域网同步订阅、登录与观看记录至电视版", compPill, a.comp.on, &a.settingsCompOpen, func() {

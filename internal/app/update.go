@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	mygonetproxy "github.com/egoist/mygo/netproxy"
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/hub"
@@ -66,7 +65,7 @@ func (a *app) watchUpdates() {
 	if !mygo.Updater.Enabled() || strings.Contains(appVersion(), "-dev") {
 		return
 	}
-	mygo.Updater.SetHTTPClient(&http.Client{Transport: netproxy.WithReleaseMirror(mygonetproxy.Transport().Clone())})
+	mygo.Updater.SetHTTPClient(&http.Client{Transport: netproxy.WithReleaseMirror(netproxy.NewTransport())})
 	a.upd.check = func(ctx context.Context) (*release, error) {
 		u, err := mygo.Updater.Check(ctx)
 		if err != nil || u == nil {

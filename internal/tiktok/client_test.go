@@ -168,22 +168,12 @@ func TestFeedViaWebSyncsChainTokenAndDetectsVerify(t *testing.T) {
 	}
 }
 
-func TestLoggedInAndProxy(t *testing.T) {
+func TestLoggedIn(t *testing.T) {
 	if LoggedIn([]dy.Cookie{{Name: "ttwid", Value: "abc"}}) {
 		t.Fatal("anonymous ttwid should not count as LoggedIn")
 	}
 	if !LoggedIn([]dy.Cookie{{Name: "sessionid_ss", Value: "sess_ok"}}) {
 		t.Fatal("sessionid_ss should count as LoggedIn")
-	}
-	c, err := New()
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if err := c.SetProxy("socks5://127.0.0.1:1080"); err != nil {
-		t.Fatalf("SetProxy socks5: %v", err)
-	}
-	if err := c.SetProxy("bad://host"); err == nil {
-		t.Fatal("expected error for invalid proxy scheme")
 	}
 }
 

@@ -39,8 +39,7 @@ const (
 type RuntimeConfig struct {
 	BaseURL    string // optional override of Manifest.Network.BaseURL (e.g. httptest server)
 	ProfileDir string // directory holding <id>-session.json and <id>-history.json ("" for in-memory)
-	ProxyURL   string // optional outbound HTTP/SOCKS5 proxy URL
-	Direct     bool   // true bypasses ProxyURL and uses direct/system proxy
+	Direct     bool   // always direct
 }
 
 type NetworkPolicy struct {
@@ -542,6 +541,5 @@ type VerifyReport struct {
 type RegistryOptions struct {
 	PluginsDir     string
 	ProfileDir     string
-	ProxyURL       string
 	DisableBuiltin bool
 }

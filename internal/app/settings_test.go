@@ -804,8 +804,6 @@ func TestSettingsGlobalSearch(t *testing.T) {
 	}{
 		{"TMDB", []string{"搜索结果", "MyTV 高级 · TMDB 与安卓源引擎"}},
 		{"空降", []string{"搜索结果", "B 站空降助手"}},
-		{"代理", []string{"搜索结果", "海外网络代理", "红果绕过系统代理"}},
-		{"proxy", []string{"搜索结果", "海外网络代理"}},
 	} {
 		a.settingsQuery = tc.query
 		tt.Frame()

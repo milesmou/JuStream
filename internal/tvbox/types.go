@@ -66,7 +66,6 @@ func (t SiteType) Label() string {
 // Config configures the pure-Go TVBox client.
 type Config struct {
 	ProfileDir string
-	ProxyURL   string
 	UserAgent  string
 }
 

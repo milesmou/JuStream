@@ -12,7 +12,6 @@ import (
 // Settings are the TV's own (GET/PUT /api/v1/settings).
 type Settings struct {
 	Theme             string   `json:"theme"` // dark oled
-	ProxyURL          string   `json:"proxyUrl"`
 	SkipLive          bool     `json:"skipLive"`
 	AutoNext          bool     `json:"autoNext"`
 	Danmaku           bool     `json:"danmaku"`

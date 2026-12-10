@@ -28,11 +28,8 @@ var imageReferer = map[Mode]string{
 
 const maxImageBytes = 12 << 20
 
-var imageProxy netproxy.Resolver
-
-// imageClient fetches covers the modes leave to the plain fetch, through
-// the TV's overseas proxy for YouTube and TikTok.
-var imageClient = &http.Client{Timeout: 20 * time.Second, Transport: netproxy.NewTransport(imageProxy.Proxy)}
+// imageClient fetches covers the modes leave to the plain fetch directly.
+var imageClient = &http.Client{Timeout: 20 * time.Second, Transport: netproxy.NewTransport()}
 
 // image is GET /api/v1/image: the mode fetches a cover it guards, else a
 // plain GET with its site's Referer. Bytes pass through as they are (HEIC
@@ -67,7 +64,6 @@ func (c *Core) image(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	_ = imageProxy.Set(c.env.settings.Get().ProxyURL)
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 	ref := imageReferer[m]

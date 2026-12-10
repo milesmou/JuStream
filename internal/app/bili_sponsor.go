@@ -4,9 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -116,14 +114,8 @@ func loadSponsorPolicy(saved map[string]string) map[string]string {
 	return s.policy
 }
 
-// sponsorHTTP reaches the server through the system proxy, a server on this
-// computer directly.
-var sponsorHTTP = &http.Client{Transport: netproxy.NewTransport(func(req *http.Request) (*url.URL, error) {
-	if h := req.URL.Hostname(); h == "localhost" || net.ParseIP(h).IsLoopback() {
-		return nil, nil
-	}
-	return (*netproxy.Resolver)(nil).Proxy(req)
-})}
+// sponsorHTTP reaches the server directly.
+var sponsorHTTP = &http.Client{Transport: netproxy.NewTransport()}
 
 func (b *biliApp) sponsorClient() *bili.SponsorClient {
 	if b.sponsor == nil {

@@ -362,23 +362,11 @@ func (r *Registry) MatchOpen(text string) (pluginID, itemID, rawURL, searchQuery
 	return "", "", "", "", false
 }
 
-func defaultDirectForManifest(m Manifest, proxyURL string) bool {
-	if strings.EqualFold(strings.TrimSpace(m.Network.ProxyPolicy), "direct") {
-		return true
-	}
-	if strings.EqualFold(strings.TrimSpace(m.Network.ProxyPolicy), "system") {
-		return false
-	}
-	return strings.TrimSpace(proxyURL) == ""
-}
-
 func (r *Registry) defaultRuntimeConfig(m Manifest) RuntimeConfig {
-	proxyURL := strings.TrimSpace(r.opts.ProxyURL)
 	return RuntimeConfig{
 		BaseURL:    m.Network.BaseURL,
 		ProfileDir: r.opts.ProfileDir,
-		ProxyURL:   proxyURL,
-		Direct:     defaultDirectForManifest(m, proxyURL),
+		Direct:     true,
 	}
 }
 
@@ -720,31 +708,6 @@ func (r *Registry) ExportExternal() ([]Bundle, error) {
 		out = append(out, Bundle{ID: de.Name(), ManifestJSON: mraw, Files: files})
 	}
 	return out, nil
-}
-
-func (r *Registry) SetProxy(proxyURL string) error {
-	proxyURL = strings.TrimSpace(proxyURL)
-	r.mu.Lock()
-	r.opts.ProxyURL = proxyURL
-	loaded := make([]Instance, 0, len(r.loaded))
-	for _, inst := range r.loaded {
-		loaded = append(loaded, inst)
-	}
-	r.mu.Unlock()
-	var firstErr error
-	for _, inst := range loaded {
-		m := inst.Manifest()
-		cfg := RuntimeConfig{
-			BaseURL:    m.Network.BaseURL,
-			ProfileDir: r.opts.ProfileDir,
-			ProxyURL:   proxyURL,
-			Direct:     defaultDirectForManifest(m, proxyURL),
-		}
-		if err := inst.Reconfigure(cfg); err != nil && firstErr == nil {
-			firstErr = err
-		}
-	}
-	return firstErr
 }
 
 func (r *Registry) Close() error {

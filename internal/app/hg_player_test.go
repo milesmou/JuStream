@@ -197,7 +197,6 @@ func newHGPlayerTestEnv(t *testing.T, svc *playerStubHGService, dur time.Duratio
 		pages:        []*page{stub("推荐", 1)},
 		posted:       make(chan func(), 128),
 		settingsFile: filepath.Join(dir, "settings.json"),
-		hgDirect:     true,
 		volume:       0.8,
 		newHGService: func(hg.Config) (hg.Service, error) {
 			return svc, nil

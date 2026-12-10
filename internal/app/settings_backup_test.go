@@ -312,8 +312,8 @@ func TestSettingsBackupThroughWebDAV(t *testing.T) {
 		if !s.AutoNext || s.Danmaku || s.Volume != 0.5 || !slices.Equal(s.DanmakuBlock, []string{"剧透"}) {
 			t.Fatalf("restored settings: %+v", s)
 		}
-		if s.HGSignerToken != "to-token" || s.ProxyURL != "socks5://10.0.0.1:1080" || s.Companion {
-			t.Fatalf("this computer's own settings changed: token=%q proxy=%q companion=%v", s.HGSignerToken, s.ProxyURL, s.Companion)
+		if s.HGSignerToken != "to-token" || s.Companion {
+			t.Fatalf("this computer's own settings changed: token=%q companion=%v", s.HGSignerToken, s.Companion)
 		}
 		// 外部播放器 (#201): which and its options come along; where it is on
 		// disk is this computer's.

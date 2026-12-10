@@ -665,7 +665,7 @@ func TestCompanionLocalProcessLifecycle(t *testing.T) {
 	engine := t.TempDir()
 	writeFile(t, filepath.Join(engine, companionJar), "jar")
 	java, logPath := fakeJava(t, fake.port, "")
-	c := newCompanionClient(t, Config{ProxyURL: "http://127.0.0.1:1"})
+	c := newCompanionClient(t, Config{})
 	c.ConfigureCompanion(engine, java, "")
 	ctx := context.Background()
 
@@ -690,7 +690,7 @@ func TestCompanionLocalProcessLifecycle(t *testing.T) {
 		t.Fatalf("concurrent starts launched %d processes", len(got))
 	}
 	args := got[0]
-	wantArgs := fmt.Sprintf("-Djava.awt.headless=true -Djava.net.useSystemProxies=false -Xverify:all -Xms24m -Xmx768m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10 -Djava.security.manager=allow -jar %s --port=0 --stdin-watch=on --parent-pid=%d --fallback-proxy=http://127.0.0.1:1",
+	wantArgs := fmt.Sprintf("-Djava.awt.headless=true -Djava.net.useSystemProxies=false -Xverify:all -Xms24m -Xmx768m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10 -Djava.security.manager=allow -jar %s --port=0 --stdin-watch=on --parent-pid=%d",
 		filepath.Join(engine, companionJar), os.Getpid())
 	if args != wantArgs {
 		t.Fatalf("args = %q\nwant %q", args, wantArgs)

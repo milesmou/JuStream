@@ -297,8 +297,7 @@
     "isVertical": false,
     "ready": true,
     "signedIn": false,
-    "needsLogin": false,
-    "needsProxy": false
+    "needsLogin": false
   },
   "modesResponse": {
     "modes": [
@@ -310,8 +309,7 @@
         "isVertical": false,
         "ready": true,
         "signedIn": false,
-        "needsLogin": false,
-        "needsProxy": false
+        "needsLogin": false
       },
       {
         "id": "live",
@@ -321,8 +319,7 @@
         "isVertical": false,
         "ready": true,
         "signedIn": false,
-        "needsLogin": false,
-        "needsProxy": false
+        "needsLogin": false
       }
     ]
   },
@@ -442,9 +439,6 @@
       "extra": {}
     }
   },
-  "proxyUpdate": {
-    "proxyUrl": "http://127.0.0.1:7890"
-  },
   "qrPoll": {
     "qrUrl": "https://example.com/qr-refreshed",
     "slowDown": true,
@@ -520,7 +514,6 @@
   },
   "settings": {
     "theme": "dark",
-    "proxyUrl": "",
     "skipLive": false,
     "autoNext": true,
     "danmaku": true,
@@ -559,7 +552,6 @@
     "deviceId": "android-tv-uuid",
     "deviceName": "客厅电视",
     "appVersion": "0.2.87-tv",
-    "systemProxy": "",
     "enableRemoteWeb": true,
     "apiPort": 0,
     "remotePort": 0

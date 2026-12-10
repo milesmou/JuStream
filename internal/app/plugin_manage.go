@@ -95,11 +95,10 @@ func (a *app) refreshPluginMarket(showToast bool) {
 	}
 	a.pluginMarketLoading = true
 	sources := slices.Clone(a.pluginMarketURLs)
-	proxyURL := strings.TrimSpace(a.proxyURL)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		hc := plugin.NewMarketHTTPClient(proxyURL)
+		hc := plugin.NewMarketHTTPClient("")
 		items, err := plugin.FetchMarket(ctx, hc, sources)
 		a.post(func() {
 			a.pluginMarketLoading = false
@@ -596,11 +595,10 @@ func (a *app) pullAndInstallMarketItem(it plugin.MarketItem) {
 		return
 	}
 	a.pluginInstalling[id] = true
-	proxyURL := strings.TrimSpace(a.proxyURL)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 		defer cancel()
-		hc := plugin.NewMarketHTTPClient(proxyURL)
+		hc := plugin.NewMarketHTTPClient("")
 		bundle, err := plugin.PullMarketItem(ctx, hc, it)
 		a.post(func() {
 			if a.pluginInstalling != nil {
@@ -623,11 +621,10 @@ func (a *app) pullFromURLInput(rawInput string) {
 		return
 	}
 	a.pluginURLPulling = true
-	proxyURL := strings.TrimSpace(a.proxyURL)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		hc := plugin.NewMarketHTTPClient(proxyURL)
+		hc := plugin.NewMarketHTTPClient("")
 
 		// 1. Check if URL is a MarketIndex subscription JSON (contains "plugins": [...]).
 		if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
@@ -684,7 +681,6 @@ func (a *app) updateAllPlugins(silent bool) {
 	if a.pluginInstalling == nil {
 		a.pluginInstalling = map[string]bool{}
 	}
-	proxyURL := strings.TrimSpace(a.proxyURL)
 	for _, it := range items {
 		it := it
 		id := strings.TrimSpace(it.ID)
@@ -695,7 +691,7 @@ func (a *app) updateAllPlugins(silent bool) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			defer cancel()
-			hc := plugin.NewMarketHTTPClient(proxyURL)
+			hc := plugin.NewMarketHTTPClient("")
 			bundle, err := plugin.PullMarketItem(ctx, hc, it)
 			a.post(func() {
 				if a.pluginInstalling != nil {

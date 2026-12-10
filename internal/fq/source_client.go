@@ -51,7 +51,7 @@ func NewSourceClient(limiter *HostLimiter, userAgent string, now func() time.Tim
 }
 
 func buildGuardedSourceHTTPClient(allowLocal bool, userAgent string) *http.Client {
-	tr := netproxy.NewTransport(nil)
+	tr := netproxy.NewTransport()
 	tr.DialContext = newGuardedDialContext(func(ip netip.Addr) bool {
 		return isSourceIPAllowed(ip, allowLocal)
 	})

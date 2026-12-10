@@ -19,7 +19,6 @@ import (
 // Config configures a YouTube InnerTube client.
 type Config struct {
 	ProfileDir string       // directory for youtube-session.json; "" keeps session in memory
-	ProxyURL   string       // optional explicit overseas proxy; "" follows OS/env proxy
 	PreferH264 bool         // prefer avc1 (H.264) over av01 (AV1) when selecting formats
 	AllowAV1   bool         // allow av01 (AV1) for >1080p streams (Apple Silicon M3+)
 	HTTPClient *http.Client // optional override for tests
@@ -306,7 +305,6 @@ type Service interface {
 	Account(ctx context.Context) (Account, error)
 	HasSession() bool
 
-	SetProxy(raw string) error
 	Image(ctx context.Context, rawURL string) ([]byte, error)
 	FetchText(ctx context.Context, rawURL string) (string, error)
 	WaaCreate(ctx context.Context) (*BotGuardChallenge, error)

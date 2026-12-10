@@ -24,7 +24,6 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/companion"
 	"douyin/internal/live"
-	"douyin/internal/netproxy"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -180,7 +179,7 @@ func TestLiveChannelsFeedSortingAndRecommendations(t *testing.T) {
 		},
 	}
 	swap(t, &newBiliService, func(bili.Config) tvBiliService { return fb })
-	swap(t, &newLiveHTTPClient, func(*netproxy.Resolver) *http.Client {
+	swap(t, &newLiveHTTPClient, func() *http.Client {
 		return &http.Client{
 			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				u := req.URL.String()
@@ -277,7 +276,7 @@ func TestLiveSearchDirectInputKeywordDetailAndFollowToggle(t *testing.T) {
 		},
 	}
 	swap(t, &newBiliService, func(bili.Config) tvBiliService { return fb })
-	swap(t, &newLiveHTTPClient, func(*netproxy.Resolver) *http.Client {
+	swap(t, &newLiveHTTPClient, func() *http.Client {
 		return &http.Client{
 			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				u := req.URL.String()
@@ -372,7 +371,7 @@ func TestLivePlayRemuxesHTTPFLVToFMP4HLSAndSwitchesH264FallbackRoute(t *testing.
 		t.Fatal(err)
 	}
 
-	swap(t, &newLiveHTTPClient, func(*netproxy.Resolver) *http.Client {
+	swap(t, &newLiveHTTPClient, func() *http.Client {
 		return &http.Client{
 			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				u := req.URL.String()
@@ -565,7 +564,7 @@ func (f fakeCompanionOffloader) YTPrepare(context.Context, YTPrepare) (YTPrepare
 }
 
 func TestPhoneRemoteLiveFollowAndPlayAndCookieImport(t *testing.T) {
-	swap(t, &newLiveHTTPClient, func(*netproxy.Resolver) *http.Client {
+	swap(t, &newLiveHTTPClient, func() *http.Client {
 		return &http.Client{
 			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				u := req.URL.String()

@@ -149,20 +149,16 @@ func TestSavedLoginShowsBeforeModeIsOpened(t *testing.T) {
 	}
 }
 
-func TestSettingsPatchAndProxyValidation(t *testing.T) {
+func TestSettingsPatch(t *testing.T) {
 	c := startCore(t, Config{})
 	var s Settings
 	call(t, c, "PUT", "/api/v1/settings", map[string]any{"danmakuArea": 0.5, "tiktokRegion": "JP"}, &s)
 	if s.DanmakuArea != 0.5 || s.TikTokRegion != "JP" || !s.AutoNext {
 		t.Fatalf("patched = %+v", s)
 	}
-	var env struct{ Error Error }
-	if st := call(t, c, "PUT", "/api/v1/settings", map[string]any{"proxyUrl": "ftp://x"}, &env); st != 400 {
-		t.Fatalf("bad proxy accepted: %d", st)
-	}
 	call(t, c, "GET", "/api/v1/settings", nil, &s)
-	if s.ProxyURL != "" || s.DanmakuArea != 0.5 {
-		t.Fatalf("after a rejected patch: %+v", s)
+	if s.DanmakuArea != 0.5 || s.TikTokRegion != "JP" {
+		t.Fatalf("persisted = %+v", s)
 	}
 }
 
@@ -337,10 +333,6 @@ func TestPhoneRemotePushesEventsToTheTV(t *testing.T) {
 	}
 	if st := push("key", map[string]string{"key": "power"}); st != 400 {
 		t.Fatalf("unknown key = %d", st)
-	}
-	push("proxy", map[string]string{"proxyUrl": "socks5://192.168.1.2:1080"})
-	if p := readEvent(t, events, EvRemoteProxy); p["proxyUrl"] != "socks5://192.168.1.2:1080" {
-		t.Fatalf("proxy event = %v", p)
 	}
 }
 
@@ -557,7 +549,7 @@ func TestCompanionPairSyncAndHandoff(t *testing.T) {
 		Export: func(context.Context, []string) (companion.Export, error) {
 			return companion.Export{Files: []companion.File{
 				{Path: "Douyin/bilibili-session.json", Data: []byte(`{"SESSDATA":"x"}`)},
-				{Path: "Douyin/settings.json", Data: []byte(`{"proxyUrl":"http://10.0.0.2:7890","tiktokRegion":"JP"}`)},
+				{Path: "Douyin/settings.json", Data: []byte(`{"tiktokRegion":"JP"}`)},
 				{Path: "../escape.json", Data: []byte(`{}`)},
 			}}, nil
 		},
@@ -583,7 +575,7 @@ func TestCompanionPairSyncAndHandoff(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(c.env.profileDir)), "escape.json")); err == nil {
 		t.Fatal("a path outside the config dir was written")
 	}
-	if s := c.env.settings.Get(); s.ProxyURL != "http://10.0.0.2:7890" || s.TikTokRegion != "JP" {
+	if s := c.env.settings.Get(); s.TikTokRegion != "JP" {
 		t.Fatalf("settings = %+v", s)
 	}
 	found := false

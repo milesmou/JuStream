@@ -235,7 +235,7 @@ func (a *app) hgConfig() hg.Config {
 		ProfileDir:  a.hgDir(),
 		SignerURL:   strings.TrimSpace(a.hgSignerURL),
 		SignerToken: strings.TrimSpace(a.hgSignerToken),
-		Direct:      a.hgDirect,
+		Direct:      true,
 	}
 }
 
@@ -467,7 +467,6 @@ func (a *app) ytDir() string {
 func (a *app) ytConfig() yt.Config {
 	return yt.Config{
 		ProfileDir: a.ytDir(),
-		ProxyURL:   strings.TrimSpace(a.proxyURL),
 		AllowAV1:   ytSupportsAV1Hardware(),
 		PreferH264: !ytSupportsAV1Hardware(),
 		WebCookies: ytWebSignIn,
@@ -605,7 +604,6 @@ func (a *app) tvDir() string {
 func (a *app) tvConfig() tvbox.Config {
 	return tvbox.Config{
 		ProfileDir: a.tvDir(),
-		ProxyURL:   strings.TrimSpace(a.proxyURL),
 	}
 }
 

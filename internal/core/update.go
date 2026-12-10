@@ -29,9 +29,7 @@ import (
 // Tests point releaseBase at a local server.
 var releaseBase = "https://github.com/milesmou/JuStream/releases/latest/download/"
 
-var updateProxy netproxy.Resolver
-
-var updateClient = &http.Client{Transport: netproxy.WithReleaseMirror(netproxy.NewTransport(updateProxy.Proxy))}
+var updateClient = &http.Client{Transport: netproxy.WithReleaseMirror(netproxy.NewTransport())}
 
 // TVUpdate is GET /api/v1/update: the newest release, and the APK that
 // upgrades this install in place.
@@ -179,7 +177,6 @@ func releaseGet(ctx context.Context, name string) (*http.Response, error) {
 
 // checkUpdate is GET /api/v1/update?abis=arm64-v8a,armeabi-v7a.
 func (c *Core) checkUpdate(r *http.Request) (any, error) {
-	_ = updateProxy.Set(c.env.settings.Get().ProxyURL)
 	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 	defer cancel()
 	resp, err := releaseGet(ctx, "SHA256SUMS")

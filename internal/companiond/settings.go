@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-
-	"douyin/internal/netproxy"
 )
 
 const (
@@ -30,7 +28,6 @@ type TTSSettingsView struct {
 // SettingsView is the JSON payload returned by GET and PUT /admin/api/settings.
 type SettingsView struct {
 	ServerName   string          `json:"serverName"`
-	ProxyURL     string          `json:"proxyUrl"`
 	TikTokRegion string          `json:"tiktokRegion"`
 	DanmakuBlock []string        `json:"danmakuBlock"`
 	TTS          TTSSettingsView `json:"tts"`
@@ -48,7 +45,6 @@ type TTSSettingsPatch struct {
 // SettingsPatch is the JSON request body accepted by PUT /admin/api/settings.
 type SettingsPatch struct {
 	ServerName   *string           `json:"serverName"`
-	ProxyURL     *string           `json:"proxyUrl"`
 	TikTokRegion *string           `json:"tiktokRegion"`
 	DanmakuBlock *[]string         `json:"danmakuBlock"`
 	TTS          *TTSSettingsPatch `json:"tts"`
@@ -71,7 +67,6 @@ type persistedFQTTSMirror struct {
 
 type settingsState struct {
 	ServerName   string
-	ProxyURL     string
 	TikTokRegion string
 	DanmakuBlock []string
 	TTS          persistedTTS
@@ -113,7 +108,6 @@ func openSettingsStore(path, defaultServerName string) (*settingsStore, error) {
 	}
 	var disk struct {
 		ServerName   string                `json:"serverName"`
-		ProxyURL     string                `json:"proxyUrl"`
 		TikTokRegion string                `json:"tiktokRegion"`
 		DanmakuBlock []string              `json:"danmakuBlock"`
 		TTS          *persistedTTS         `json:"tts"`
@@ -123,11 +117,6 @@ func openSettingsStore(path, defaultServerName string) (*settingsStore, error) {
 
 	if v := strings.TrimSpace(disk.ServerName); v != "" {
 		st.cur.ServerName = v
-	}
-	if v := strings.TrimSpace(disk.ProxyURL); v != "" {
-		if _, perr := netproxy.Parse(v); perr == nil {
-			st.cur.ProxyURL = v
-		}
 	}
 	if v := strings.ToUpper(strings.TrimSpace(disk.TikTokRegion)); v != "" {
 		st.cur.TikTokRegion = v
@@ -196,12 +185,6 @@ func (st *settingsStore) ServerName() string {
 	return st.cur.ServerName
 }
 
-func (st *settingsStore) ProxyURL() string {
-	st.mu.RLock()
-	defer st.mu.RUnlock()
-	return st.cur.ProxyURL
-}
-
 func stateToView(s settingsState) SettingsView {
 	blocks := append([]string{}, s.DanmakuBlock...)
 	if blocks == nil {
@@ -213,7 +196,6 @@ func stateToView(s settingsState) SettingsView {
 	}
 	return SettingsView{
 		ServerName:   s.ServerName,
-		ProxyURL:     s.ProxyURL,
 		TikTokRegion: s.TikTokRegion,
 		DanmakuBlock: blocks,
 		TTS: TTSSettingsView{
@@ -226,7 +208,7 @@ func stateToView(s settingsState) SettingsView {
 	}
 }
 
-func (st *settingsStore) Apply(patch SettingsPatch) (SettingsView, string, error) {
+func (st *settingsStore) Apply(patch SettingsPatch) (SettingsView, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 
@@ -239,13 +221,6 @@ func (st *settingsStore) Apply(patch SettingsPatch) (SettingsView, string, error
 			name = st.defaultName
 		}
 		next.ServerName = name
-	}
-	if patch.ProxyURL != nil {
-		rawProxy := strings.TrimSpace(*patch.ProxyURL)
-		if _, err := netproxy.Parse(rawProxy); err != nil {
-			return SettingsView{}, "", err
-		}
-		next.ProxyURL = rawProxy
 	}
 	if patch.TikTokRegion != nil {
 		reg := strings.ToUpper(strings.TrimSpace(*patch.TikTokRegion))
@@ -287,10 +262,10 @@ func (st *settingsStore) Apply(patch SettingsPatch) (SettingsView, string, error
 	next.TTS = normalizePersistedTTS(next.TTS)
 
 	if err := st.writeLocked(next); err != nil {
-		return SettingsView{}, "", err
+		return SettingsView{}, err
 	}
 	st.cur = next
-	return stateToView(next), next.ProxyURL, nil
+	return stateToView(next), nil
 }
 
 func (st *settingsStore) writeLocked(s settingsState) error {
@@ -306,7 +281,6 @@ func (st *settingsStore) writeLocked(s settingsState) error {
 		blocks = []string{}
 	}
 	doc["serverName"] = s.ServerName
-	doc["proxyUrl"] = s.ProxyURL
 	doc["tiktokRegion"] = s.TikTokRegion
 	doc["danmakuBlock"] = blocks
 	doc["tts"] = s.TTS

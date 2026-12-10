@@ -645,7 +645,7 @@ func TestLimiterCancelRefundNaNAndRetryAfterOverflow(t *testing.T) {
 	}
 }
 
-func TestOHGTransportUsesProxyLimiterAndRefusesCredentials(t *testing.T) {
+func TestOHGTransportUsesDirectLimiterAndRefusesCredentials(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "ttreq", Value: "v1"})
 		w.Header().Set("X-Test", "ok")
@@ -653,14 +653,9 @@ func TestOHGTransportUsesProxyLimiterAndRefusesCredentials(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	var proxyCalled atomic.Int32
-	proxyFn := func(r *http.Request) (*url.URL, error) {
-		proxyCalled.Add(1)
-		return nil, nil
-	}
 	lim := NewHostLimiter(100, 10)
 	tr := &ohgHTTPTransport{
-		client:  NewHTTPClient(proxyFn, 5*time.Second),
+		client:  NewHTTPClient(nil, 5*time.Second),
 		limiter: lim,
 	}
 	defer tr.client.CloseIdleConnections()
@@ -681,7 +676,7 @@ func TestOHGTransportUsesProxyLimiterAndRefusesCredentials(t *testing.T) {
 		t.Fatalf("expected ErrAuthenticationRequired for session Cookie, got %v", err)
 	}
 
-	// Normal anonymous request routes through ProxyFunc and HostLimiter.
+	// Normal anonymous request routes directly through HostLimiter without proxy.
 	resp, err := tr.Do(context.Background(), &sdk.Request{
 		Method: http.MethodGet,
 		URL:    srv.URL + "/ping",
@@ -689,8 +684,8 @@ func TestOHGTransportUsesProxyLimiterAndRefusesCredentials(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || resp.Headers["X-Test"] != "ok" || resp.Cookies["ttreq"] != "v1" {
 		t.Fatalf("unexpected ohg transport response: resp=%+v err=%v", resp, err)
 	}
-	if proxyCalled.Load() == 0 {
-		t.Fatal("expected ProxyFunc to be invoked by ohgHTTPTransport")
+	if ht, ok := tr.client.Transport.(*http.Transport); !ok || ht.Proxy != nil {
+		t.Fatal("expected ohgHTTPTransport to use direct transport with Proxy == nil")
 	}
 	u, _ := url.Parse(srv.URL)
 	lim.mu.Lock()

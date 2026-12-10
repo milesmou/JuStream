@@ -10,7 +10,6 @@ sealed interface CoreEvent {
     @Serializable data class RemoteSearch(val query: String, val mode: String = "all") : CoreEvent
     @Serializable data class RemoteOpen(val source: Mode, val id: String, val url: String = "") : CoreEvent
     @Serializable data class SourceAdded(val kind: String = "", val name: String = "") : CoreEvent
-    @Serializable data class ProxyUpdated(val proxyUrl: String = "") : CoreEvent
     @Serializable data class RemoteKeyPressed(val key: String) : CoreEvent
     @Serializable data class Handoff(val card: MediaCard, val positionSec: Int = 0, val episode: Int = 0) : CoreEvent
     @Serializable data class CompanionChanged(val paired: Boolean = false, val online: Boolean = false, val peerName: String = "") : CoreEvent
@@ -29,7 +28,6 @@ sealed interface CoreEvent {
                     "remote.search" -> CoreJson.decodeFromJsonElement<RemoteSearch>(p)
                     "remote.open" -> CoreJson.decodeFromJsonElement<RemoteOpen>(p)
                     "remote.source_added" -> CoreJson.decodeFromJsonElement<SourceAdded>(p)
-                    "remote.proxy_updated" -> CoreJson.decodeFromJsonElement<ProxyUpdated>(p)
                     "remote.key" -> CoreJson.decodeFromJsonElement<RemoteKeyPressed>(p)
                     "companion.handoff" -> CoreJson.decodeFromJsonElement<Handoff>(p)
                     "companion.status" -> CoreJson.decodeFromJsonElement<CompanionChanged>(p)

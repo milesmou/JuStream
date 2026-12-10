@@ -617,9 +617,6 @@ func (c *Client) launch(ctx context.Context, dir, jar, javaPath string, readyTim
 		"--stdin-watch=on",
 		"--parent-pid=" + strconv.Itoa(os.Getpid()),
 	}
-	if u := c.fallbackProxyURL(); u != nil {
-		args = append(args, "--fallback-proxy="+u.String())
-	}
 	cmd := exec.Command(javaPath, args...)
 	cmd.Dir = dir
 	stdin, err := cmd.StdinPipe()
@@ -686,35 +683,6 @@ func (c *Client) launch(ctx context.Context, dir, jar, javaPath string, readyTim
 	}
 	p.health = h
 	return p, nil
-}
-
-// fallbackProxyURL returns an HTTP(S) proxy for the companion's direct-first
-// FallbackProxySelector: explicit client config first, then OS system proxy,
-// then HTTP(S)_PROXY environment variables. Non-HTTP proxies (e.g. socks5) are
-// skipped because FallbackProxySelector constructs an HTTP Proxy.
-func (c *Client) fallbackProxyURL() *url.URL {
-	isHTTPProxy := func(u *url.URL) bool {
-		if u == nil || u.Host == "" {
-			return false
-		}
-		s := strings.ToLower(u.Scheme)
-		return s == "http" || s == "https"
-	}
-	if u := c.proxy.Load(); isHTTPProxy(u) {
-		return u
-	}
-	if u := netproxy.System("https"); isHTTPProxy(u) {
-		return u
-	}
-	if u := netproxy.System("http"); isHTTPProxy(u) {
-		return u
-	}
-	if req, err := http.NewRequest(http.MethodGet, "https://example.com/", nil); err == nil {
-		if u, _ := http.ProxyFromEnvironment(req); isHTTPProxy(u) {
-			return u
-		}
-	}
-	return nil
 }
 
 // stopProc asks p to shut down, closes its stdin, and kills it if it has not

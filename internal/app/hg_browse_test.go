@@ -278,7 +278,6 @@ func newHGTestApp(t *testing.T, svc hg.Service) (*app, *ui.Tester) {
 		pages:        []*page{stub("推荐", 1)},
 		posted:       make(chan func(), 64),
 		settingsFile: filepath.Join(dir, "settings.json"),
-		hgDirect:     true,
 		newHGService: func(hg.Config) (hg.Service, error) {
 			return svc, nil
 		},

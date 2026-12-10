@@ -58,7 +58,6 @@ textarea{min-height:96px;resize:vertical}
   <button data-t="open">打开链接</button>
   <button data-t="remote">遥控器</button>
   <button data-t="source">片源</button>
-  <button data-t="proxy">代理</button>
   <button data-t="cookie">导入登录</button>
 </nav>
 
@@ -139,15 +138,6 @@ textarea{min-height:96px;resize:vertical}
       <input id="dtoken" autocapitalize="off">
     </div>
     <button class="btn" id="doSource">添加到电视</button>
-  </div>
-</section>
-
-<section id="proxy">
-  <div class="card">
-    <h2>网络代理</h2>
-    <input id="px" placeholder="http://192.168.1.2:7890 或 socks5://..." inputmode="url" autocapitalize="off">
-    <button class="btn" id="doProxy">保存到电视</button>
-    <p class="hint">留空并保存则改回跟随电视系统代理。</p>
   </div>
 </section>
 
@@ -303,11 +293,6 @@ textarea{min-height:96px;resize:vertical}
     if (body.kind === 'sub' || body.kind === 'live') { var ua = $('sua').value.trim(); if (ua) body.userAgent = ua; }
     if (body.kind === 'disk') { body.type = $('dtype').value; body.username = $('duser').value; body.password = $('dpass').value; body.token = $('dtoken').value.trim(); }
     post('source', body, function(j){ return '已添加：' + (j.name || body.url); }).then(function(){ $('surl').value = ''; $('sua').value = ''; $('dpass').value = ''; });
-  };
-  // proxy
-  $('doProxy').onclick = function(){
-    var p = $('px').value.trim();
-    post('proxy', {proxyUrl:p}, p ? '代理已保存' : '已改回系统代理');
   };
   // cookies
   $('doCookie').onclick = function(){

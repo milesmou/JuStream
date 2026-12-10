@@ -16,7 +16,6 @@ import (
 
 	"github.com/MoeForge/moejs/webapi"
 	"github.com/andybalholm/brotli"
-	"golang.org/x/net/http/httpproxy"
 
 	"douyin/internal/netproxy"
 )
@@ -436,7 +435,6 @@ type pluginNetHost struct {
 	cfg      RuntimeConfig
 	baseURL  string
 	baseHost string
-	proxyURL *url.URL
 	allowFn  func(*http.Request) error
 }
 
@@ -448,7 +446,7 @@ func newPluginNetHost(m Manifest, cfg RuntimeConfig, onAuthState func(bool)) (*p
 	if err := h.applyConfig(cfg); err != nil {
 		return nil, err
 	}
-	h.tr = netproxy.NewTransport(h.proxyFor)
+	h.tr = netproxy.NewTransport()
 	h.client = &http.Client{
 		Transport: &pluginRoundTripper{host: h},
 		Timeout:   2 * time.Minute,
@@ -471,15 +469,6 @@ func (h *pluginNetHost) applyConfig(cfg RuntimeConfig) error {
 		}
 	}
 
-	var parsedProxy *url.URL
-	if !cfg.Direct && strings.TrimSpace(cfg.ProxyURL) != "" {
-		u, err := netproxy.Parse(cfg.ProxyURL)
-		if err != nil {
-			return err
-		}
-		parsedProxy = u
-	}
-
 	allowed := make([]string, 0, len(h.manifest.Network.AllowedHosts)+1)
 	for _, ah := range h.manifest.Network.AllowedHosts {
 		if t := strings.TrimSpace(ah); t != "" {
@@ -500,7 +489,6 @@ func (h *pluginNetHost) applyConfig(cfg RuntimeConfig) error {
 	h.cfg.BaseURL = base
 	h.baseURL = base
 	h.baseHost = baseHost
-	h.proxyURL = parsedProxy
 	h.allowFn = allowFn
 	h.mu.Unlock()
 
@@ -519,7 +507,7 @@ func (h *pluginNetHost) close() {
 func (h *pluginNetHost) snapshotConfig() (baseURL, proxyURL, baseHost string, direct bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	return h.baseURL, strings.TrimSpace(h.cfg.ProxyURL), h.baseHost, h.cfg.Direct
+	return h.baseURL, "", h.baseHost, true
 }
 
 func (h *pluginNetHost) allowRequest(req *http.Request) error {
@@ -530,34 +518,6 @@ func (h *pluginNetHost) allowRequest(req *http.Request) error {
 		return nil
 	}
 	return fn(req)
-}
-
-func (h *pluginNetHost) proxyFor(req *http.Request) (*url.URL, error) {
-	if req == nil || req.URL == nil {
-		return nil, nil
-	}
-	h.mu.RLock()
-	direct := h.cfg.Direct
-	override := h.proxyURL
-	h.mu.RUnlock()
-
-	if direct || isLoopbackHost(req.URL.Hostname()) {
-		return nil, nil
-	}
-	if override != nil {
-		return override, nil
-	}
-	envCfg := httpproxy.FromEnvironment()
-	slot := &envCfg.HTTPProxy
-	if strings.EqualFold(req.URL.Scheme, "https") {
-		slot = &envCfg.HTTPSProxy
-	}
-	if *slot == "" {
-		if sys := netproxy.System(req.URL.Scheme); sys != nil {
-			*slot = sys.String()
-		}
-	}
-	return envCfg.ProxyFunc()(req.URL)
 }
 
 type pluginRoundTripper struct {

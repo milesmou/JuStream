@@ -24,7 +24,6 @@ import (
 
 	"douyin/internal/hub"
 	"douyin/internal/media"
-	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
 )
 
@@ -33,7 +32,6 @@ type Config struct {
 	DeviceID        string           `json:"deviceId"`
 	DeviceName      string           `json:"deviceName"`
 	AppVersion      string           `json:"appVersion"`
-	SystemProxy     string           `json:"systemProxy"`
 	EnableRemoteWeb bool             `json:"enableRemoteWeb"`
 	APIPort         int              `json:"apiPort"`
 	RemotePort      int              `json:"remotePort"`
@@ -105,9 +103,6 @@ func Start(dataDir, cacheDir string, cfg Config) (*Core, error) {
 	if runtime.GOOS == "android" { // its default, /data/local/tmp, is not the app's to write
 		os.Setenv("TMPDIR", cacheDir)
 	}
-	if err := netproxy.SetRuntimeSystemProxy(cfg.SystemProxy); err != nil {
-		return nil, err
-	}
 	profile, err := os.UserConfigDir()
 	if err != nil {
 		profile = dataDir
@@ -128,7 +123,6 @@ func Start(dataDir, cacheDir string, cfg Config) (*Core, error) {
 		reg, err = plugin.NewRegistry(plugin.RegistryOptions{
 			PluginsDir: plugin.DefaultPluginsDir(configDir),
 			ProfileDir: profileDir,
-			ProxyURL:   strings.TrimSpace(settings.Get().ProxyURL),
 		})
 		if err != nil {
 			return nil, err

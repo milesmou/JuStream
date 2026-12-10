@@ -24,13 +24,11 @@ import (
 	"douyin/internal/companion"
 	"douyin/internal/fq"
 	"douyin/internal/hub"
-	"douyin/internal/netproxy"
 	"douyin/internal/tvbox"
 )
 
 func startTestDaemon(t *testing.T, modify func(*Config)) *Server {
 	t.Helper()
-	t.Cleanup(func() { _ = netproxy.SetRuntimeSystemProxy("") })
 
 	cfg := Config{
 		DataDir:       t.TempDir(),
@@ -366,18 +364,9 @@ func TestSettingsPersistenceAndTTSKeyLifecycle(t *testing.T) {
 		"Content-Type":  "application/json",
 	}
 
-	// Invalid proxy URL returns 400.
-	resp, _ := doAdminReq(t, nil, http.MethodPut, srv.AdminURL()+"/admin/api/settings", authHdr, map[string]any{
-		"proxyUrl": "ftp://bad-proxy:1234",
-	})
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad proxy status = %d, want 400", resp.StatusCode)
-	}
-
 	// Save full settings + TTS API key.
 	resp, raw := doAdminReq(t, nil, http.MethodPut, srv.AdminURL()+"/admin/api/settings", authHdr, map[string]any{
 		"serverName":   "LivingRoomNAS",
-		"proxyUrl":     "http://127.0.0.1:7890",
 		"tiktokRegion": "jp",
 		"danmakuBlock": []string{"剧透", " 广告 ", "剧透", ""},
 		"tts": map[string]any{
@@ -398,7 +387,7 @@ func TestSettingsPersistenceAndTTSKeyLifecycle(t *testing.T) {
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatalf("decode settings: %v", err)
 	}
-	if got.ServerName != "LivingRoomNAS" || got.ProxyURL != "http://127.0.0.1:7890" || got.TikTokRegion != "JP" {
+	if got.ServerName != "LivingRoomNAS" || got.TikTokRegion != "JP" {
 		t.Fatalf("unexpected settings view: %+v", got)
 	}
 	if !slices.Equal(got.DanmakuBlock, []string{"剧透", "广告"}) {
@@ -406,9 +395,6 @@ func TestSettingsPersistenceAndTTSKeyLifecycle(t *testing.T) {
 	}
 	if !got.TTS.APIKeySet || got.TTS.APIURL != "https://tts.example.com/v1" || got.TTS.Voice != "nova" {
 		t.Fatalf("TTS view = %+v", got.TTS)
-	}
-	if sysProxy := netproxy.System("https"); sysProxy == nil || sysProxy.String() != "http://127.0.0.1:7890" {
-		t.Fatalf("netproxy.System = %v, want http://127.0.0.1:7890", sysProxy)
 	}
 
 	// Empty apiKey keeps existing secret.
@@ -856,7 +842,6 @@ func TestEndToEndCompanionPairingExportHistoryAndForget(t *testing.T) {
 
 	// 1. Populate settings, TVBox subscription, accounts, and watch history via Admin API.
 	resp, _ := doAdminReq(t, nil, http.MethodPut, srv.AdminURL()+"/admin/api/settings", authHdr, map[string]any{
-		"proxyUrl":     "http://127.0.0.1:1",
 		"tiktokRegion": "KR",
 		"danmakuBlock": []string{"测试屏蔽"},
 	})

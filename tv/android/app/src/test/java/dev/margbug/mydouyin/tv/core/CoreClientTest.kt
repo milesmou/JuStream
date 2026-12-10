@@ -115,14 +115,14 @@ class CoreClientTest {
 
     @Test
     fun errorsCarryTheContractErrorBody() = runBlocking {
-        server.enqueue(json("""{"error":{"code":"need_proxy","message":"需要海外代理","action":"proxy"}}""", 502))
+        server.enqueue(json("""{"error":{"code":"need_login","message":"需要登录","action":"login"}}""", 401))
         try {
-            client.feed(Mode.TIKTOK, "foryou")
+            client.feed(Mode.BILI, "foryou")
             fail("expected CoreException")
         } catch (e: CoreException) {
-            assertEquals(502, e.status)
-            assertEquals(ErrorAction.PROXY, e.detail.action)
-            assertEquals("需要海外代理", e.message)
+            assertEquals(401, e.status)
+            assertEquals(ErrorAction.LOGIN, e.detail.action)
+            assertEquals("需要登录", e.message)
         }
         server.enqueue(MockResponse().setResponseCode(500).setBody("panic"))
         try {

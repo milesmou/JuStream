@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"douyin/internal/companion"
-	"douyin/internal/netproxy"
 )
 
 const maxAdminBodyBytes = 1 << 20 // 1 MiB
@@ -329,16 +328,10 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, http.StatusBadRequest, "设置 JSON 格式错误："+err.Error())
 		return
 	}
-	view, proxyURL, err := s.settings.Apply(patch)
+	view, err := s.settings.Apply(patch)
 	if err != nil {
 		writeAdminError(w, http.StatusBadRequest, err.Error())
 		return
-	}
-	_ = s.proxy.Set(proxyURL)
-	_ = netproxy.SetRuntimeSystemProxy(proxyURL)
-	_ = s.tvbox.SetProxy(proxyURL)
-	if s.plugins != nil {
-		_ = s.plugins.SetProxy(proxyURL)
 	}
 	writeAdminJSON(w, http.StatusOK, view)
 }

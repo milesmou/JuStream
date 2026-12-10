@@ -118,7 +118,6 @@ func TestModeSwitchLazyHGAndDouyinRelease(t *testing.T) {
 	a := withRoots(&app{
 		pages:    []*page{feed},
 		held:     heldSlot,
-		hgDirect: true,
 		newHGService: func(cfg hg.Config) (hg.Service, error) {
 			initCalls++
 			fake = &fakeHGService{}
@@ -227,19 +226,18 @@ func TestSettingsModeAndHGRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "settings.json")
 
-	// Backward compatibility: legacy settings.json without mode or hgDirect.
+	// Backward compatibility: legacy settings.json without mode.
 	if err := os.WriteFile(file, []byte(`{"autoNext":true,"volume":0.6}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
-	if a.mode != modeHongguo || !a.hgDirect || !a.autoNext || a.volume != 0.6 {
-		t.Fatalf("legacy load mismatch: mode=%v hgDirect=%v autoNext=%v volume=%v", a.mode, a.hgDirect, a.autoNext, a.volume)
+	if a.mode != modeHongguo || !a.autoNext || a.volume != 0.6 {
+		t.Fatalf("legacy load mismatch: mode=%v autoNext=%v volume=%v", a.mode, a.autoNext, a.volume)
 	}
 
 	// Mutate mode and Hongguo settings, save, and reload into a fresh app.
 	a.mode = modeHongguo
-	a.hgDirect = false
 	a.hgSignerURL = "https://signer.example/sign"
 	a.hgSignerToken = "secret-token"
 	flushTestSettings(t, a)
@@ -249,7 +247,7 @@ func TestSettingsModeAndHGRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	for _, want := range []string{`"mode": "hongguo"`, `"hgDirect": false`, `"hgSignerURL": "https://signer.example/sign"`, `"hgSignerToken": "secret-token"`} {
+	for _, want := range []string{`"mode": "hongguo"`, `"hgSignerURL": "https://signer.example/sign"`, `"hgSignerToken": "secret-token"`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("saved JSON missing %s:\n%s", want, text)
 		}
@@ -257,8 +255,8 @@ func TestSettingsModeAndHGRoundTrip(t *testing.T) {
 
 	next := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	next.loadSettings(file)
-	if next.mode != modeHongguo || next.hgDirect || next.hgSignerURL != "https://signer.example/sign" || next.hgSignerToken != "secret-token" {
-		t.Fatalf("round-trip mismatch: mode=%v hgDirect=%v url=%q tok=%q", next.mode, next.hgDirect, next.hgSignerURL, next.hgSignerToken)
+	if next.mode != modeHongguo || next.hgSignerURL != "https://signer.example/sign" || next.hgSignerToken != "secret-token" {
+		t.Fatalf("round-trip mismatch: mode=%v url=%q tok=%q", next.mode, next.hgSignerURL, next.hgSignerToken)
 	}
 }
 
@@ -269,7 +267,6 @@ func TestHongguoShellViewAndAccentIsolation(t *testing.T) {
 	a := &app{
 		mode:     modeHongguo,
 		c:        &dy.Client{},
-		hgDirect: true,
 		newHGService: func(cfg hg.Config) (hg.Service, error) {
 			return &fakeHGService{}, nil
 		},
@@ -316,7 +313,6 @@ func TestHGSettingsReconfigureAndReset(t *testing.T) {
 	a := withRoots(&app{
 		pages:    []*page{stub("推荐", 1)},
 		mode:     modeHongguo,
-		hgDirect: true,
 		posted:   make(chan func(), 16),
 		newHGService: func(cfg hg.Config) (hg.Service, error) {
 			return fake, nil
@@ -403,7 +399,6 @@ func TestBrandSwitcherPositionUnifiedAcrossModesAndPages(t *testing.T) {
 		orbitPicks: picks,
 		feed:       stub("推荐", 1),
 		pages:      []*page{home},
-		hgDirect:   true,
 		newHGService: func(cfg hg.Config) (hg.Service, error) {
 			return &fakeHGService{}, nil
 		},
@@ -535,7 +530,6 @@ func allModesApp(t *testing.T) (*app, *ui.Tester) {
 	a := withRoots(&app{
 		pages:          []*page{stub("推荐", 1)},
 		posted:         make(chan func(), 256),
-		hgDirect:       true,
 		newHGService:   func(hg.Config) (hg.Service, error) { return &fakeHGService{}, nil },
 		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
 		newYTService:   func(yt.Config) yt.Service { return &stubYTService{} },

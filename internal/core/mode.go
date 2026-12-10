@@ -49,8 +49,6 @@ type adapter interface {
 	// Recent is the site's own watch history, which the hub merges with its
 	// log; nil when signed out or the site keeps none.
 	Recent(ctx context.Context) ([]hub.Item, error)
-	// SetProxy applies the overseas proxy setting ("" follows the system).
-	SetProxy(raw string) error
 	// Trim drops what the mode keeps in memory and can fetch again.
 	Trim()
 	Close()
@@ -125,7 +123,6 @@ func (base) ImportAuth(context.Context, []byte) (AuthState, error) {
 }
 func (base) Logout(context.Context) error               { return nil }
 func (base) Recent(context.Context) ([]hub.Item, error) { return nil, nil }
-func (base) SetProxy(string) error                      { return nil }
 func (base) Trim()                                      {}
 func (base) Close()                                     {}
 

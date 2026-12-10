@@ -120,7 +120,6 @@ type Server struct {
 	tokenGenerated bool
 	log            *log.Logger
 
-	proxy       *netproxy.Resolver
 	settings    *settingsStore
 	hubLog      *hub.Log
 	plugins     *plugin.Registry
@@ -176,12 +175,6 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("companiond: load settings: %w", err)
 	}
 
-	proxyResolver := &netproxy.Resolver{}
-	if rawProxy := settings.ProxyURL(); rawProxy != "" {
-		_ = proxyResolver.Set(rawProxy)
-		_ = netproxy.SetRuntimeSystemProxy(rawProxy)
-	}
-
 	hubLog, err := hub.OpenLog(filepath.Join(dataDir, "hub.json"))
 	if err != nil {
 		return nil, fmt.Errorf("companiond: open hub log: %w", err)
@@ -190,7 +183,7 @@ func New(cfg Config) (*Server, error) {
 	outboundHTTP := cfg.HTTPClient
 	if outboundHTTP == nil {
 		outboundHTTP = &http.Client{
-			Transport: netproxy.NewTransport(proxyResolver.Proxy),
+			Transport: netproxy.NewTransport(),
 			Timeout:   20 * time.Second,
 		}
 	}
@@ -201,7 +194,6 @@ func New(cfg Config) (*Server, error) {
 		reg, err = plugin.NewRegistry(plugin.RegistryOptions{
 			PluginsDir: plugin.DefaultPluginsDir(dataDir),
 			ProfileDir: filepath.Join(dataDir, "Douyin"),
-			ProxyURL:   settings.ProxyURL(),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("companiond: open plugin registry: %w", err)
@@ -209,7 +201,7 @@ func New(cfg Config) (*Server, error) {
 		ownsPlugins = true
 	}
 
-	tvb := newTVBoxManager(dataDir, settings.ProxyURL())
+	tvb := newTVBoxManager(dataDir)
 	accts := newAccountManagerWithPlugins(dataDir, outboundHTTP, cfg.endpoints, reg)
 
 	s := &Server{
@@ -219,7 +211,6 @@ func New(cfg Config) (*Server, error) {
 		adminToken:     token,
 		tokenGenerated: generated,
 		log:            logger,
-		proxy:          proxyResolver,
 		settings:       settings,
 		hubLog:         hubLog,
 		plugins:        reg,

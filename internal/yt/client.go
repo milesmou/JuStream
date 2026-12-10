@@ -34,11 +34,9 @@ var (
 	reSuggestJS  = regexp.MustCompile(`^[^(]+\((.*)\)\s*;?\s*$`)
 )
 
-// Client calls YouTube's InnerTube Web APIs over pure Go net/http routed
-// through netproxy (explicit overseas proxy -> OS system proxy -> env proxy).
+// Client calls YouTube's InnerTube Web APIs over pure Go net/http.
 type Client struct {
 	cfg        Config
-	proxy      netproxy.Resolver
 	http       *http.Client
 	mediaHTTP  *http.Client
 	baseURL    string
@@ -80,14 +78,11 @@ func New(cfg Config) *Client {
 	if c.suggestURL == "" {
 		c.suggestURL = defaultSuggestURL
 	}
-	if cfg.ProxyURL != "" {
-		_ = c.proxy.Set(cfg.ProxyURL)
-	}
 	if cfg.HTTPClient != nil {
 		c.http = cfg.HTTPClient
 		c.mediaHTTP = cfg.HTTPClient
 	} else {
-		tr := netproxy.NewTransport(c.proxy.Proxy)
+		tr := netproxy.NewTransport()
 		c.http = &http.Client{Transport: tr, Timeout: 20 * time.Second}
 		// Media streaming uses no whole-request timeout; internal/media enforces per-read idle timeouts.
 		c.mediaHTTP = &http.Client{Transport: tr}
@@ -101,16 +96,6 @@ func (c *Client) now() time.Time {
 		return c.nowFn()
 	}
 	return time.Now()
-}
-
-func (c *Client) SetProxy(raw string) error {
-	if err := c.proxy.Set(raw); err != nil {
-		return err
-	}
-	if tr, ok := c.http.Transport.(*http.Transport); ok {
-		tr.CloseIdleConnections()
-	}
-	return nil
 }
 
 func (c *Client) MediaClient() *http.Client { return c.mediaHTTP }

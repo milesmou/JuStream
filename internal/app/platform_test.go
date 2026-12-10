@@ -34,7 +34,6 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 		home:     home,
 		pages:    []*page{home},
 		me:       dy.User{Name: "DouyinUser"},
-		hgDirect: true,
 		newHGService: func(hg.Config) (hg.Service, error) {
 			return &fakeHGService{}, nil
 		},
@@ -88,14 +87,11 @@ func TestMyTikTokModeIsolatesState(t *testing.T) {
 	}
 }
 
-func TestSettingsPersistPlatformProxyAndRegion(t *testing.T) {
+func TestSettingsPersistPlatformRegion(t *testing.T) {
 	t.Parallel()
 
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := &app{settingsFile: file, mode: modeTikTok}
-	if err := a.applyProxySetting("socks5://127.0.0.1:1080"); err != nil {
-		t.Fatalf("applyProxySetting: %v", err)
-	}
 	a.applyTikTokRegion("JP")
 	flushTestSettings(t, a)
 
@@ -103,9 +99,6 @@ func TestSettingsPersistPlatformProxyAndRegion(t *testing.T) {
 	b.loadSettings(file)
 	if b.mode != modeHongguo {
 		t.Fatalf("reloaded mode = %v, want hongguo", b.mode)
-	}
-	if b.proxyURL != "socks5://127.0.0.1:1080" {
-		t.Fatalf("reloaded proxyURL = %q", b.proxyURL)
 	}
 	if b.ttRegion != "JP" {
 		t.Fatalf("reloaded ttRegion = %q, want JP", b.ttRegion)

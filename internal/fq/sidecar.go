@@ -219,7 +219,7 @@ func NewSidecarClient(cfg SidecarConfig, now func() time.Time) (*SidecarClient, 
 	if timeoutSec > maxSidecarTimeoutSec {
 		timeoutSec = maxSidecarTimeoutSec
 	}
-	tr := netproxy.NewTransport(nil)
+	tr := netproxy.NewTransport()
 	tr.DialContext = newGuardedDialContext(func(ip netip.Addr) bool {
 		return isSidecarIPAllowed(ip, cfg.AllowRemote)
 	})

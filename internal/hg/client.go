@@ -26,7 +26,6 @@ import (
 	"github.com/beilunyang/openhongguo/adapters/memstore"
 	"github.com/beilunyang/openhongguo/sdk"
 	"github.com/beilunyang/openhongguo/sdk/model"
-	"golang.org/x/net/http/httpproxy"
 
 	"douyin/internal/netproxy"
 )
@@ -357,33 +356,14 @@ func newPlaybackConfigHTTPClient() *http.Client {
 	}
 }
 
-func newMediaHTTPClient(direct bool) *http.Client {
-	return &http.Client{Transport: netproxy.NewTransport(hongguoProxy(direct))}
+func newMediaHTTPClient(_ bool) *http.Client {
+	return &http.Client{Transport: netproxy.NewTransport()}
 }
 
-func newHTTPTransport(direct bool) *http.Transport {
+func newHTTPTransport(_ bool) *http.Transport {
 	tr := cloneDefaultHTTPTransport()
-	tr.Proxy = hongguoProxy(direct)
+	tr.Proxy = nil
 	return tr
-}
-
-func hongguoProxy(direct bool) func(*http.Request) (*url.URL, error) {
-	if direct {
-		return nil
-	}
-	return func(req *http.Request) (*url.URL, error) {
-		cfg := httpproxy.FromEnvironment()
-		proxy := &cfg.HTTPProxy
-		if req.URL.Scheme == "https" {
-			proxy = &cfg.HTTPSProxy
-		}
-		if *proxy == "" {
-			if p := netproxy.System(req.URL.Scheme); p != nil {
-				*proxy = p.String()
-			}
-		}
-		return cfg.ProxyFunc()(req.URL)
-	}
 }
 
 func cloneDefaultHTTPTransport() *http.Transport {

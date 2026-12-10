@@ -691,56 +691,6 @@ func TestStripJSONComments(t *testing.T) {
 	}
 }
 
-func TestProxyBypassLocalAndLAN(t *testing.T) {
-	t.Setenv("HTTP_PROXY", "http://127.0.0.1:1")
-	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
-	t.Setenv("NO_PROXY", "")
-
-	c := New(Config{ProxyURL: "http://127.0.0.1:1"})
-
-	directURLs := []string{
-		"http://127.0.0.1:4567/t4/tok",
-		"http://[::1]:4567/t4/tok",
-		"http://localhost:4567/t4/tok",
-		"http://192.168.1.2:4567/t4/tok",
-		"http://10.0.0.8:4567/t4/tok",
-		"http://172.16.4.2:4567/t4/tok",
-		"http://100.88.1.9:4567/t4/tok", // Tailscale / CGNAT
-		"http://nas.local:4567/t4/tok",
-		"http://nas:4567/t4/tok",
-		"http://[::ffff:192.168.1.2]:4567/t4/tok",
-	}
-	for _, raw := range directURLs {
-		req, _ := http.NewRequest(http.MethodGet, raw, nil)
-		got, err := c.proxyFor(req)
-		if err != nil || got != nil {
-			t.Errorf("proxyFor(%s) = (%v, %v), want (nil, nil)", raw, got, err)
-		}
-	}
-
-	extReq, _ := http.NewRequest(http.MethodGet, "https://iptv-org.github.io/iptv/countries/cn.m3u", nil)
-	if got, err := c.proxyFor(extReq); err != nil || got == nil || got.Host != "127.0.0.1:1" {
-		t.Fatalf("proxyFor(external) = (%v, %v), want http://127.0.0.1:1", got, err)
-	}
-
-	if err := c.SetProxy("http://127.0.0.1:2"); err != nil {
-		t.Fatalf("SetProxy: %v", err)
-	}
-	if got, err := c.proxyFor(extReq); err != nil || got == nil || got.Host != "127.0.0.1:2" {
-		t.Fatalf("after SetProxy, proxyFor(external) = (%v, %v), want 127.0.0.1:2", got, err)
-	}
-
-	// Real local HTTP server must succeed even when ProxyURL points to a dead proxy.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"sites":[{"key":"a","name":"A","type":4,"api":"http://127.0.0.1:4567/t4/v/A"}]}`))
-	}))
-	defer srv.Close()
-	cfg, err := c.LoadConfig(context.Background(), srv.URL, "")
-	if err != nil || len(cfg.Sites) != 1 {
-		t.Fatalf("local LoadConfig with dead proxy failed: cfg=%+v err=%v", cfg, err)
-	}
-}
-
 func TestLocalPathWindowsFileURI(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

@@ -34,7 +34,7 @@ object CoreRuntime {
 
     fun dataDir(context: Context): File = context.filesDir.resolve("core").apply { mkdirs() }
 
-    suspend fun start(context: Context, systemProxy: String): CoreStart = withContext(Dispatchers.IO) {
+    suspend fun start(context: Context): CoreStart = withContext(Dispatchers.IO) {
         val dataDir = dataDir(context)
         val marker = dataDir.resolve(STARTING)
         dataDir.resolve(CRASH_LOG).delete()
@@ -46,7 +46,6 @@ object CoreRuntime {
                 deviceId = deviceId(context),
                 deviceName = deviceName(context),
                 appVersion = BuildConfig.VERSION_NAME,
-                systemProxy = systemProxy,
             )
             val raw = runCatching {
                 CoreBridge.startCore(

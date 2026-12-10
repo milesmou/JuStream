@@ -63,11 +63,10 @@ type tvboxManager struct {
 	javaPathVer map[string]string
 }
 
-func newTVBoxManager(dataDir, proxyURL string) *tvboxManager {
+func newTVBoxManager(dataDir string) *tvboxManager {
 	dir := filepath.Join(dataDir, "Douyin", "tvbox")
 	client := tvbox.New(tvbox.Config{
 		ProfileDir: dir,
-		ProxyURL:   strings.TrimSpace(proxyURL),
 	})
 	st := tvbox.NewStore(dir)
 	saved := st.LoadState()
@@ -88,10 +87,6 @@ func (m *tvboxManager) Close() {
 	if m != nil && m.client != nil {
 		_ = m.client.Close()
 	}
-}
-
-func (m *tvboxManager) SetProxy(raw string) error {
-	return m.client.SetProxy(strings.TrimSpace(raw))
 }
 
 func (m *tvboxManager) EngineURL(ctx context.Context) (string, error) {

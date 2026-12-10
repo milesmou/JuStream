@@ -41,9 +41,6 @@ func (a *app) ensureTikTokClient() *tiktok.Client {
 	}
 	a.ttWeb.a = a
 	c.SetWeb(&a.ttWeb)
-	if a.proxyURL != "" {
-		_ = c.SetProxy(a.proxyURL)
-	}
 	if a.ttRegion != "" {
 		c.SetRegion(a.ttRegion, regionDefaultLang(a.ttRegion))
 	}
@@ -67,46 +64,6 @@ func regionDefaultLang(region string) string {
 	default:
 		return "en"
 	}
-}
-
-// applyProxySetting sets the shared overseas proxy for TikTok and YouTube;
-// "" auto-detects the system proxy (internal/netproxy).
-func (a *app) applyProxySetting(raw string) error {
-	trimmed := strings.TrimSpace(raw)
-	if _, err := tiktok.ParseProxy(trimmed); err != nil {
-		return err
-	}
-	if a.tt != nil {
-		if err := a.tt.SetProxy(trimmed); err != nil {
-			return err
-		}
-	}
-	if a.yt != nil && a.yt.svc != nil {
-		if err := a.yt.svc.SetProxy(trimmed); err != nil {
-			return err
-		}
-	}
-	if a.tv != nil && a.tv.svc != nil {
-		if sp, ok := a.tv.svc.(interface{ SetProxy(string) error }); ok {
-			if err := sp.SetProxy(trimmed); err != nil {
-				return err
-			}
-		}
-	}
-	if a.pluginReg != nil {
-		if err := a.pluginReg.SetProxy(trimmed); err != nil {
-			return err
-		}
-	}
-	for _, p := range a.plugins {
-		if p != nil {
-			p.proxyURL = trimmed
-			p.initImages(a)
-		}
-	}
-	a.proxyURL = trimmed
-	a.proxyDraft = trimmed
-	return nil
 }
 
 func (a *app) applyTikTokRegion(region string) {

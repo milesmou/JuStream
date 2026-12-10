@@ -332,7 +332,6 @@ internal fun modePickerInitialFocusMode(modes: List<Mode>, current: Mode): Mode?
 
 private fun modeStatusText(info: ModeInfo): String = when {
     !info.ready -> "未就绪"
-    info.needsProxy -> "需要代理"
     info.signedIn -> "已登录"
     info.needsLogin -> "需要登录"
     else -> "免登录"
@@ -552,7 +551,7 @@ private fun PhoneRemoteModal(vm: AppViewModel) {
                         }
                     } else {
                         Text("用手机相机扫码（同一 Wi-Fi），无需装 App：", style = MaterialTheme.typography.bodyMedium, color = TvColors.text)
-                        listOf("输入中文搜索词，电视直接出结果", "粘贴 BV 号、抖音分享口令直达播放", "粘贴 TVBox 订阅、网盘、直播源、代理地址", "导入各平台登录").forEach {
+                        listOf("输入中文搜索词，电视直接出结果", "粘贴 BV 号、抖音分享口令直达播放", "粘贴 TVBox 订阅、网盘、直播源", "导入各平台登录").forEach {
                             Text("· $it", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim)
                         }
                     }
@@ -655,7 +654,6 @@ fun ErrorPane(vm: AppViewModel, error: dev.margbug.mydouyin.tv.core.ErrorDetail,
     }
     val (label, action) = when (error.action) {
         dev.margbug.mydouyin.tv.core.ErrorAction.LOGIN -> loginLabel to { vm.startLogin(vm.mode, preferWeb = !isTv) }
-        dev.margbug.mydouyin.tv.core.ErrorAction.PROXY -> "用手机填写代理" to { vm.openPhoneRemote() }
         dev.margbug.mydouyin.tv.core.ErrorAction.COMPANION -> "连接桌面伴侣" to { vm.showPage(Page.COMPANION) }
         else -> "重试" to retry
     }

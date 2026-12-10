@@ -124,27 +124,10 @@ func SeedMarketItems() []MarketItem {
 	}
 }
 
-// NewMarketHTTPClient builds an HTTP client for market index and bundle pulls,
-// honoring optional proxyURL for non-loopback targets.
-func NewMarketHTTPClient(proxyURL string) *http.Client {
-	trimmed := strings.TrimSpace(proxyURL)
-	var parsed *url.URL
-	if trimmed != "" {
-		if !strings.Contains(trimmed, "://") {
-			trimmed = "http://" + trimmed
-		}
-		parsed, _ = url.Parse(trimmed)
-	}
+// NewMarketHTTPClient builds a direct HTTP client for market index and bundle pulls.
+func NewMarketHTTPClient(_ string) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.Proxy = func(req *http.Request) (*url.URL, error) {
-		if req == nil || req.URL == nil || isLoopbackHost(req.URL.Hostname()) {
-			return nil, nil
-		}
-		if parsed != nil {
-			return parsed, nil
-		}
-		return http.ProxyFromEnvironment(req)
-	}
+	tr.Proxy = nil
 	return &http.Client{
 		Transport: tr,
 		Timeout:   marketFetchTimeout,

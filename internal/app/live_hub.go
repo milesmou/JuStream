@@ -18,12 +18,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
-	mygonetproxy "github.com/egoist/mygo/netproxy"
 	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/dy"
 	livepkg "douyin/internal/live"
 	"douyin/internal/live/livehub"
+	"douyin/internal/netproxy"
 	"douyin/internal/tiktok"
 )
 
@@ -496,7 +496,7 @@ func (a *app) ensureLive() *liveApp {
 	l := newLiveApp()
 	l.reloadDiskCookies(a)
 
-	tr := mygonetproxy.Transport().Clone()
+	tr := netproxy.NewTransport()
 	tr.TLSClientConfig = &tls.Config{CipherSuites: livepkg.LegacyCipherSuites()}
 	hc := &http.Client{Transport: tr, Timeout: 12 * time.Second}
 	mediaTr := tr.Clone()

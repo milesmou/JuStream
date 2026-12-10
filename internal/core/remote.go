@@ -50,7 +50,6 @@ func (c *Core) remoteRoutes() http.Handler {
 	h("POST /remote/api/open", c.remoteOpen)
 	h("POST /remote/api/live", c.usingModes(c.remoteLive))
 	h("POST /remote/api/source", c.usingModes(c.remoteSource))
-	h("POST /remote/api/proxy", c.usingModes(c.remoteProxy))
 	h("POST /remote/api/cookie", c.usingModes(c.remoteCookie))
 	h("POST /remote/api/key", c.remotePressKey)
 	// The page checks the TV is still there, for its connection line.
@@ -310,22 +309,6 @@ func (c *Core) remoteSource(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return c.addTVSource(r.Context(), in)
-}
-
-func (c *Core) remoteProxy(r *http.Request) (any, error) {
-	var body struct {
-		ProxyURL string `json:"proxyUrl"`
-	}
-	if err := decodeBody(r, &body); err != nil {
-		return nil, err
-	}
-	patch, _ := json.Marshal(map[string]string{"proxyUrl": strings.TrimSpace(body.ProxyURL)})
-	s, err := c.applySettings(patch)
-	if err != nil {
-		return nil, err
-	}
-	c.env.events.Emit(EvRemoteProxy, map[string]string{"proxyUrl": s.ProxyURL})
-	return map[string]bool{"ok": true}, nil
 }
 
 func (c *Core) remoteLive(r *http.Request) (any, error) {

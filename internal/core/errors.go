@@ -10,7 +10,6 @@ import (
 const (
 	ActionNone      = "none"
 	ActionLogin     = "login"
-	ActionProxy     = "proxy"
 	ActionCompanion = "companion"
 	ActionRetry     = "retry"
 )
@@ -42,11 +41,6 @@ func ErrUnsupported(msg string) *Error {
 // ErrNeedLogin asks the TV to sign in to the mode.
 func ErrNeedLogin(msg string) *Error {
 	return &Error{Status: http.StatusUnauthorized, Code: "need_login", Message: msg, Action: ActionLogin}
-}
-
-// ErrNeedProxy asks the TV for an overseas proxy.
-func ErrNeedProxy(msg string) *Error {
-	return &Error{Status: http.StatusBadGateway, Code: "need_proxy", Message: msg, Action: ActionProxy}
 }
 
 // ErrNeedCompanion says the work needs a paired desktop companion or the

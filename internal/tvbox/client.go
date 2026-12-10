@@ -21,7 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -46,13 +45,11 @@ const (
 type Client struct {
 	cfg          Config
 	ua           string
-	tr           *http.Transport
-	directTr     *http.Transport
-	mediaProxyTr *http.Transport
-	api          *http.Client
-	media        *http.Client
-	liveMedia    *http.Client
-	proxy        atomic.Pointer[url.URL]
+	tr        *http.Transport
+	directTr  *http.Transport
+	api       *http.Client
+	media     *http.Client
+	liveMedia *http.Client
 
 	// Discovery endpoints; tests point them at httptest servers.
 	doubanBase    string
@@ -62,7 +59,6 @@ type Client struct {
 	mu            sync.RWMutex
 	parses        []ParseRule          // from the most recent LoadConfig, used by Play
 	httpPreferred map[string]time.Time // https hosts that only answered over http, until expiry
-	proxyHosts    map[string]time.Time // media hosts unreachable direct that work via proxy
 	remoteTokens  map[string]remoteToken
 
 	compOnce sync.Once
@@ -71,97 +67,7 @@ type Client struct {
 
 var _ CineService = (*Client)(nil)
 
-var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
-
-// isDirectHost reports whether host is a local, LAN, mDNS, or Tailscale/CGNAT
-// address that should always connect directly without going through a proxy.
-func isDirectHost(host string) bool {
-	host = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(host), "."))
-	if host == "" {
-		return true
-	}
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
-		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".lan") ||
-		strings.HasSuffix(host, ".home.arpa") || strings.HasSuffix(host, ".internal") {
-		return true
-	}
-	if addr, err := netip.ParseAddr(host); err == nil {
-		addr = addr.Unmap()
-		return addr.IsLoopback() || addr.IsPrivate() ||
-			addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-			cgnatPrefix.Contains(addr)
-	}
-	return !strings.Contains(host, ".")
-}
-
-// overseasOnlyHost reports hosts unreachable from mainland China, which fall
-// back to the OS system proxy like TikTok/YouTube. Other API hosts stay direct
-// so a global-mode proxy cannot geo-block domestic sites.
-func overseasOnlyHost(host string) bool {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	for _, d := range []string{"themoviedb.org", "tmdb.org"} {
-		if host == d || strings.HasSuffix(host, "."+d) {
-			return true
-		}
-	}
-	return false
-}
-
-func (c *Client) proxyFor(req *http.Request) (*url.URL, error) {
-	if req != nil && req.URL != nil && isDirectHost(req.URL.Hostname()) {
-		return nil, nil
-	}
-	if u := c.proxy.Load(); u != nil {
-		return u, nil
-	}
-	if req != nil && req.URL != nil && overseasOnlyHost(req.URL.Hostname()) {
-		if u := netproxy.System(req.URL.Scheme); u != nil {
-			return u, nil
-		}
-	}
-	return http.ProxyFromEnvironment(req)
-}
-
-// mediaProxyFor resolves the fallback proxy for direct-first media playback:
-// explicit setting, then OS system proxy (macOS scutil / Windows registry),
-// then HTTP(S)_PROXY environment variables.
-func (c *Client) mediaProxyFor(req *http.Request) (*url.URL, error) {
-	if req != nil && req.URL != nil && isDirectHost(req.URL.Hostname()) {
-		return nil, nil
-	}
-	if u := c.proxy.Load(); u != nil {
-		return u, nil
-	}
-	if req != nil && req.URL != nil {
-		if u := netproxy.System(req.URL.Scheme); u != nil {
-			return u, nil
-		}
-	}
-	return http.ProxyFromEnvironment(req)
-}
-
-// SetProxy updates the proxy for external requests while keeping local, LAN,
-// and Tailscale/CGNAT addresses direct. Empty raw reverts to HTTP(S)_PROXY.
-func (c *Client) SetProxy(raw string) error {
-	u, err := netproxy.Parse(raw)
-	if err != nil {
-		return err
-	}
-	c.proxy.Store(u)
-	c.mu.Lock()
-	c.proxyHosts = nil
-	c.mu.Unlock()
-	if c.tr != nil {
-		c.tr.CloseIdleConnections()
-	}
-	if c.mediaProxyTr != nil {
-		c.mediaProxyTr.CloseIdleConnections()
-	}
-	return nil
-}
-
-// New builds a Client. cfg.ProxyURL (http/https/socks5) applies to external
-// hosts; local, LAN, mDNS, and Tailscale/CGNAT hosts always connect directly.
+// New builds a direct TVBox Client.
 func New(cfg Config) *Client {
 	ua := strings.TrimSpace(cfg.UserAgent)
 	if ua == "" {
@@ -173,17 +79,13 @@ func New(cfg Config) *Client {
 		tmdbBase:      "https://api.themoviedb.org/3",
 		tmdbImageBase: "https://image.tmdb.org/t/p/w500",
 	}
-	if u, err := netproxy.Parse(cfg.ProxyURL); err == nil && u != nil {
-		c.proxy.Store(u)
-	}
-	c.tr = netproxy.NewTransport(c.proxyFor)
-	c.mediaProxyTr = netproxy.NewTransport(c.mediaProxyFor)
-	c.directTr = netproxy.NewTransport(nil)
+	c.tr = netproxy.NewTransport()
+	c.directTr = netproxy.NewTransport()
 	c.directTr.DialTLSContext = tolerantDialTLS(nil)
 	c.directTr.ForceAttemptHTTP2 = true // a custom TLS dial turns HTTP/2 off otherwise
 	c.api = &http.Client{Transport: relayTransport{c, netproxy.WithReleaseMirror(c.tr)}, Timeout: apiTimeout}
 	c.media = &http.Client{Transport: relayTransport{c, &mediaRoundTripper{c: c}}}
-	c.liveMedia = &http.Client{Transport: relayTransport{c, &mediaRoundTripper{c: c, proxyFirst: true}}}
+	c.liveMedia = c.media
 	return c
 }
 
@@ -213,31 +115,13 @@ func (t relayTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 // MediaClient returns a client without a whole-request timeout for streams.
 func (c *Client) MediaClient() *http.Client { return c.media }
 
-// LiveMediaClient uses the configured proxy first for public hosts. A stalled
-// direct connection would otherwise use up the player’s live probe deadline.
+// LiveMediaClient returns a direct client for live streams.
 func (c *Client) LiveMediaClient() *http.Client { return c.liveMedia }
 
-func (c *Client) prefersProxy(host string) bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return time.Now().Before(c.proxyHosts[host])
-}
-
-func (c *Client) markProxyHost(host string) {
-	c.mu.Lock()
-	if c.proxyHosts == nil {
-		c.proxyHosts = map[string]time.Time{}
-	}
-	c.proxyHosts[host] = time.Now().Add(httpFallbackTTL)
-	c.mu.Unlock()
-}
-
-// mediaRoundTripper connects directly by default so domestic video CDNs are not
-// geo-blocked (403/404) by an overseas proxy, and automatically falls back to
-// the proxy (remembering the host for 30m) when it is only reachable that way.
+// mediaRoundTripper connects directly and ensures a default User-Agent while
+// keeping loopback T3 engine streams alive.
 type mediaRoundTripper struct {
-	c          *Client
-	proxyFirst bool
+	c *Client
 }
 
 func (m *mediaRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -261,299 +145,7 @@ func (m *mediaRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 			return resp, nil
 		}
 	}
-	if isDirectHost(req.URL.Hostname()) {
-		return m.c.directTr.RoundTrip(req)
-	}
-	px, _ := m.c.mediaProxyFor(req)
-	if px == nil {
-		return m.c.directTr.RoundTrip(req)
-	}
-	host := req.URL.Host
-	if m.proxyFirst || m.c.prefersProxy(host) {
-		resp, err := m.c.mediaProxyTr.RoundTrip(req)
-		if err == nil && (resp == nil || resp.StatusCode < 400) {
-			return resp, err
-		}
-		// Proxy failed or started rejecting this host; try direct once.
-		if req.Method == http.MethodGet || req.Method == http.MethodHead {
-			if resp2, err2 := m.c.directTr.RoundTrip(req.Clone(req.Context())); err2 == nil && resp2 != nil && resp2.StatusCode >= 200 && resp2.StatusCode < 400 {
-				if resp != nil && resp.Body != nil {
-					resp.Body.Close()
-				}
-				return resp2, nil
-			} else if resp2 != nil && resp2.Body != nil {
-				resp2.Body.Close()
-			}
-		}
-		return resp, err
-	}
-	resp, err := m.c.directTr.RoundTrip(req)
-	canFallback := req.Method == http.MethodGet || req.Method == http.MethodHead
-	needFallback := err != nil || (resp != nil && resp.StatusCode >= 400)
-	if !canFallback || !needFallback || req.Context().Err() != nil {
-		if err == nil && resp != nil && req.Method == http.MethodGet &&
-			(resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusPartialContent) &&
-			(resp.ContentLength < 0 || resp.ContentLength >= slowDirectMinBodyBytes) &&
-			resp.Body != nil {
-			resp.Body = newSlowSwitchReader(m.c, req, resp)
-		}
-		return resp, err
-	}
-	req2 := req.Clone(req.Context())
-	resp2, err2 := m.c.mediaProxyTr.RoundTrip(req2)
-	if err2 == nil && resp2 != nil && resp2.StatusCode >= 200 && resp2.StatusCode < 400 {
-		if resp != nil && resp.Body != nil {
-			resp.Body.Close()
-		}
-		m.c.markProxyHost(host)
-		return resp2, nil
-	}
-	if resp2 != nil && resp2.Body != nil {
-		resp2.Body.Close()
-	}
-	return resp, err
-}
-
-// Tuning thresholds for slowSwitchReader; variables so unit tests can run in ms.
-var (
-	slowDirectWindow       = 2500 * time.Millisecond
-	slowDirectStallTimeout = 4 * time.Second
-	slowDirectMinBytes     = int64(256 << 10) // 256 KB in 2.5s (~100 KB/s)
-	slowDirectMinBodyBytes = int64(256 << 10)
-)
-
-// slowSwitchReader wraps a direct GET media response body when a fallback proxy
-// is available. Fast domestic CDNs cross slowDirectMinBytes within milliseconds
-// and settle into zero-overhead pass-through; throttled overseas CDNs (e.g.
-// 20 KB/s direct vs 900 KB/s via proxy) seamlessly hot-switch mid-stream via an
-// exact byte-Range request over mediaProxyTr and cache the proxy preference.
-type slowSwitchReader struct {
-	c         *Client
-	req       *http.Request
-	host      string
-	origStart int64
-	origEnd   int64 // -1 means open-ended
-
-	mu         sync.Mutex
-	cur        io.ReadCloser
-	read       int64
-	startedAt  time.Time
-	settled    bool
-	needSwitch bool
-	stalled    bool
-	closed     bool
-	stallTimer *time.Timer
-}
-
-func newSlowSwitchReader(c *Client, req *http.Request, resp *http.Response) *slowSwitchReader {
-	start, end := parseRequestByteRange(req.Header.Get("Range"))
-	r := &slowSwitchReader{
-		c:         c,
-		req:       req,
-		host:      req.URL.Host,
-		origStart: start,
-		origEnd:   end,
-		cur:       resp.Body,
-		startedAt: time.Now(),
-	}
-	r.stallTimer = time.AfterFunc(slowDirectStallTimeout, r.onStall)
-	return r
-}
-
-func (r *slowSwitchReader) onStall() {
-	r.mu.Lock()
-	if r.settled || r.closed || r.stalled {
-		r.mu.Unlock()
-		return
-	}
-	if r.read >= slowDirectMinBytes {
-		r.settled = true
-		r.mu.Unlock()
-		return
-	}
-	r.stalled = true
-	r.needSwitch = true
-	cur := r.cur
-	r.mu.Unlock()
-	if cur != nil {
-		_ = cur.Close() // interrupt a stalled direct Read
-	}
-}
-
-func (r *slowSwitchReader) stopTimerLocked() {
-	if r.stallTimer != nil {
-		r.stallTimer.Stop()
-		r.stallTimer = nil
-	}
-}
-
-func (r *slowSwitchReader) Read(p []byte) (int, error) {
-	for {
-		r.mu.Lock()
-		if r.closed {
-			r.mu.Unlock()
-			return 0, io.EOF
-		}
-		if r.needSwitch && !r.settled {
-			r.needSwitch = false
-			offset := r.origStart + r.read
-			r.mu.Unlock()
-			if r.trySwitchToProxy(offset) {
-				continue
-			}
-			// Switch failed; if the original stream was closed by stall, report error.
-			r.mu.Lock()
-			stalled := r.stalled
-			cur := r.cur
-			r.mu.Unlock()
-			if stalled || cur == nil {
-				return 0, errors.New("tvbox: direct media stream stalled and proxy fallback failed")
-			}
-		} else {
-			r.mu.Unlock()
-		}
-
-		r.mu.Lock()
-		cur := r.cur
-		settled := r.settled
-		r.mu.Unlock()
-		if cur == nil {
-			return 0, io.EOF
-		}
-
-		n, err := cur.Read(p)
-
-		r.mu.Lock()
-		r.read += int64(n)
-		if !settled && !r.settled {
-			if r.read >= slowDirectMinBytes {
-				r.settled = true
-				r.stopTimerLocked()
-			} else if time.Since(r.startedAt) >= slowDirectWindow {
-				r.needSwitch = true
-				r.stopTimerLocked()
-			}
-		}
-		stalled := r.stalled
-		needSwitch := r.needSwitch
-		r.mu.Unlock()
-
-		if n > 0 {
-			if err != nil && (stalled || needSwitch) {
-				// Deliver all received bytes first; next Read will switch cleanly.
-				return n, nil
-			}
-			return n, err
-		}
-		if err != nil && stalled && !settled {
-			continue // retry via trySwitchToProxy at exact byte offset
-		}
-		return 0, err
-	}
-}
-
-func (r *slowSwitchReader) trySwitchToProxy(offset int64) bool {
-	if r.req.Context().Err() != nil {
-		r.mu.Lock()
-		r.settled = true
-		r.stopTimerLocked()
-		r.mu.Unlock()
-		return false
-	}
-	req2 := r.req.Clone(r.req.Context())
-	if r.origEnd >= 0 {
-		if offset > r.origEnd {
-			r.mu.Lock()
-			r.settled = true
-			r.stopTimerLocked()
-			r.mu.Unlock()
-			return false
-		}
-		req2.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, r.origEnd))
-	} else {
-		req2.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
-	}
-	resp2, err := r.c.mediaProxyTr.RoundTrip(req2)
-	if err != nil || resp2 == nil {
-		r.mu.Lock()
-		r.settled = true
-		r.stopTimerLocked()
-		r.mu.Unlock()
-		return false
-	}
-	// Require an exact 206 byte-aligned continuation (or 200 when offset == 0).
-	ok := false
-	if resp2.StatusCode == http.StatusPartialContent {
-		wantPrefix := fmt.Sprintf("bytes %d-", offset)
-		ok = strings.HasPrefix(strings.TrimSpace(resp2.Header.Get("Content-Range")), wantPrefix)
-	} else if offset == 0 && resp2.StatusCode == http.StatusOK {
-		ok = true
-	}
-	if !ok {
-		resp2.Body.Close()
-		r.mu.Lock()
-		r.settled = true
-		r.stopTimerLocked()
-		r.mu.Unlock()
-		return false
-	}
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		resp2.Body.Close()
-		return false
-	}
-	old := r.cur
-	r.cur = resp2.Body
-	r.settled = true
-	r.stalled = false
-	r.stopTimerLocked()
-	r.mu.Unlock()
-	if old != nil {
-		_ = old.Close()
-	}
-	r.c.markProxyHost(r.host)
-	return true
-}
-
-func (r *slowSwitchReader) Close() error {
-	r.mu.Lock()
-	r.closed = true
-	r.settled = true
-	r.stopTimerLocked()
-	cur := r.cur
-	r.cur = nil
-	r.mu.Unlock()
-	if cur != nil {
-		return cur.Close()
-	}
-	return nil
-}
-
-func parseRequestByteRange(hdr string) (int64, int64) {
-	hdr = strings.TrimSpace(hdr)
-	if !strings.HasPrefix(strings.ToLower(hdr), "bytes=") {
-		return 0, -1
-	}
-	spec := strings.TrimSpace(hdr[len("bytes="):])
-	if comma := strings.IndexByte(spec, ','); comma >= 0 {
-		spec = spec[:comma]
-	}
-	startStr, endStr, ok := strings.Cut(spec, "-")
-	if !ok || strings.TrimSpace(startStr) == "" {
-		return 0, -1
-	}
-	start, err := strconv.ParseInt(strings.TrimSpace(startStr), 10, 64)
-	if err != nil || start < 0 {
-		return 0, -1
-	}
-	end := int64(-1)
-	if es := strings.TrimSpace(endStr); es != "" {
-		if v, err := strconv.ParseInt(es, 10, 64); err == nil && v >= start {
-			end = v
-		}
-	}
-	return start, end
+	return m.c.directTr.RoundTrip(req)
 }
 
 // ---------------------------------------------------------------- HTTP

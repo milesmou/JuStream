@@ -241,19 +241,15 @@ func safeCheckRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// NewHTTPClient creates an HTTP client using internal/netproxy.NewTransport.
-// When proxyFn is nil, it defaults to http.ProxyFromEnvironment (direct when
-// no proxy environment variables are set). Redirects block HTTPS->HTTP
-// downgrades and strip Cookie/Authorization across scheme, host, or port changes.
-func NewHTTPClient(proxyFn func(*http.Request) (*url.URL, error), timeout time.Duration) *http.Client {
-	if proxyFn == nil {
-		proxyFn = http.ProxyFromEnvironment
-	}
+// NewHTTPClient creates a direct HTTP client using internal/netproxy.NewTransport.
+// Redirects block HTTPS->HTTP downgrades and strip Cookie/Authorization across
+// scheme, host, or port changes.
+func NewHTTPClient(_ func(*http.Request) (*url.URL, error), timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
 	return &http.Client{
-		Transport:     netproxy.NewTransport(proxyFn),
+		Transport:     netproxy.NewTransport(),
 		Timeout:       timeout,
 		CheckRedirect: safeCheckRedirect,
 	}
