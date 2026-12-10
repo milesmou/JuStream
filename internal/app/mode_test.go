@@ -141,7 +141,7 @@ func TestModeSwitchLazyHGAndDouyinRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.brandMenuOpen || !tt.HasText("免费短剧 · 漫剧 · 榜单") {
+	if !a.brandMenuOpen || !tt.HasText("红果") {
 		t.Fatalf("brand popover did not open: open=%v texts=%q", a.brandMenuOpen, tt.Texts())
 	}
 	if err := tt.Click("切换到 红果"); err != nil {
@@ -168,18 +168,18 @@ func TestModeSwitchLazyHGAndDouyinRelease(t *testing.T) {
 		t.Fatal("Douyin slot started playing while in Hongguo mode")
 	}
 
-	// Switch back to Douyin via Cmd+1 / Ctrl+1 shortcut.
-	tt.Key(ui.Cmd, ui.Key1)
+	// Switch back to Douyin via Cmd+4 / Ctrl+4 shortcut.
+	tt.Key(ui.Cmd, ui.Key4)
 	tt.Frame()
 	if a.mode != modeDouyin {
-		t.Fatalf("Cmd+1 did not switch back to Douyin: mode=%v", a.mode)
+		t.Fatalf("Cmd+4 did not switch back to Douyin: mode=%v", a.mode)
 	}
 	if !feed.list[0].vp.Playing() {
 		t.Fatal("expected Douyin slot to resume playing on returning to Douyin mode")
 	}
 
-	// Switch to Hongguo again via Cmd+2 / Ctrl+2: must reuse existing hgApp.
-	tt.Key(ui.Cmd, ui.Key2)
+	// Switch to Hongguo again via Cmd+1 / Ctrl+1: must reuse existing hgApp.
+	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
 	if a.mode != modeHongguo || initCalls != 1 {
 		t.Fatalf("second switch to Hongguo: mode=%v initCalls=%d", a.mode, initCalls)
@@ -194,7 +194,7 @@ func TestBrandMenuEscapeAndOutsideClick(t *testing.T) {
 
 	a.brandMenuOpen = true
 	tt.Frame()
-	if !tt.HasText("刷抖音 · 直播 · 精选") {
+	if !tt.HasText("切换到 抖音") {
 		t.Fatalf("expected brand menu visible: %q", tt.Texts())
 	}
 
@@ -631,8 +631,8 @@ func TestModeListsFollowLayout(t *testing.T) {
 	tt.Frame()
 	hgItem, okHG := tt.Find("切换到 红果")
 	dyItem, okDY := tt.Find("切换到 抖音")
-	if _, bili := tt.Find("切换到 B站"); !okHG || !okDY || bili || dyItem.Y >= hgItem.Y {
-		t.Fatalf("menu: 红果 %v at %v, 抖音 %v at %v, B站 listed %v", okHG, hgItem.Y, okDY, dyItem.Y, bili)
+	if _, bili := tt.Find("切换到 B站"); !okHG || !okDY || bili || dyItem.Y != hgItem.Y || dyItem.X >= hgItem.X {
+		t.Fatalf("menu: 红果 %v at (%v,%v), 抖音 %v at (%v,%v), B站 listed %v", okHG, hgItem.X, hgItem.Y, okDY, dyItem.X, dyItem.Y, bili)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -722,42 +722,43 @@ func TestModeGroupsBrandMenuTabsAndMemory(t *testing.T) {
 		}
 	}
 
-	// Open brandMenu and verify 6 grouped entries + zero vertical jump on hover.
+	// Open brandMenu and verify all 9 channels render as independent cards in a 3x3 grid.
 	if err := tt.Click("切换模式"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, want := range []string{"红果", "B站", "影视剧集", "抖音", "阅读听书", "聚合直播"} {
+	for _, want := range []string{"红果", "B站", "人人", "TV", "抖音", "番茄", "聚合直播", "喜马拉雅", "懂片帝"} {
 		if !tt.HasText(want) {
-			t.Fatalf("brandMenu missing group %q: %q", want, tt.Texts())
+			t.Fatalf("brandMenu missing channel card %q: %q", want, tt.Texts())
 		}
 	}
-	hgBefore, ok := tt.Find("切换到 红果")
-	if !ok {
-		t.Fatalf("红果 row missing: %q", tt.Texts())
+	for _, unwanted := range []string{"影视剧集", "阅读听书"} {
+		if tt.HasText(unwanted) {
+			t.Fatalf("brandMenu should not show group tag %q: %q", unwanted, tt.Texts())
+		}
 	}
-	fqRow, ok := tt.Find("切换到 番茄")
-	if !ok {
-		t.Fatalf("番茄 row missing: %q", tt.Texts())
+	hgBox, ok := tt.Find("切换到 红果")
+	biliBox, okB := tt.Find("切换到 B站")
+	rrBox, okR := tt.Find("切换到 人人")
+	tvBox, okT := tt.Find("切换到 TV")
+	if !ok || !okB || !okR || !okT {
+		t.Fatalf("expected first 4 mode cards: hg=%v bili=%v rr=%v tv=%v", ok, okB, okR, okT)
 	}
-	tt.Move(fqRow.X+fqRow.W/2, fqRow.Y+fqRow.H/2)
-	tt.Frame()
-	hgAfter, _ := tt.Find("切换到 红果")
-	if hgAfter.Y != hgBefore.Y {
-		t.Fatalf("hovering Read row shifted 红果 Y from %v to %v", hgBefore.Y, hgAfter.Y)
+	if hgBox.Y != biliBox.Y || biliBox.Y != rrBox.Y || biliBox.X <= hgBox.X || rrBox.X <= biliBox.X {
+		t.Fatalf("expected 3 cards on row 1: hg=%+v bili=%+v rr=%+v", hgBox, biliBox, rrBox)
 	}
-	if !tt.HasText("番茄") || !tt.HasText("喜马拉雅") {
-		t.Fatalf("hovering Read row did not reveal inline segmented tabs: %q", tt.Texts())
+	if tvBox.Y <= hgBox.Y || tvBox.X != hgBox.X {
+		t.Fatalf("expected 4th card wrapped to row 2 col 1: hg=%+v tv=%+v", hgBox, tvBox)
 	}
 	if err := tt.Click("切换到 喜马拉雅"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.mode != modeXimalaya || a.brandMenuOpen {
-		t.Fatalf("clicking Ximalaya inline tab: mode=%v menuOpen=%v", a.mode, a.brandMenuOpen)
+		t.Fatalf("clicking Ximalaya card: mode=%v menuOpen=%v", a.mode, a.brandMenuOpen)
 	}
 
-	// Switch away to Hongguo; Cmd+5 and clicking the Read group must both remember Ximalaya.
+	// Switch away to Hongguo; Cmd+5 remembers Ximalaya within the Read group.
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.Frame()
 	if a.mode != modeHongguo {
@@ -769,52 +770,24 @@ func TestModeGroupsBrandMenuTabsAndMemory(t *testing.T) {
 		t.Fatalf("Cmd+5 did not remember Ximalaya: mode=%v", a.mode)
 	}
 
-	// Switch back to Hongguo, open brandMenu, and click primary of Read (now Ximalaya).
-	tt.Key(ui.Cmd, ui.Key1)
-	tt.Frame()
+	// Direct card switching for TV <-> Renren without hover-morphing.
 	a.brandMenuOpen = true
 	tt.Frame()
-	if err := tt.Click("切换到 喜马拉雅"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.mode != modeXimalaya {
-		t.Fatalf("clicking remembered Read group: mode=%v, want modeXimalaya", a.mode)
-	}
-
-	// Inline segmented tab switching for Renren <-> TV.
-	a.brandMenuOpen = true
-	tt.Frame()
-	rrRow, ok := tt.Find("切换到 人人")
-	if !ok {
-		t.Fatalf("人人 row missing: %q", tt.Texts())
-	}
-	tt.Move(rrRow.X+rrRow.W/2, rrRow.Y+rrRow.H/2)
-	tt.Frame()
-	if !tt.HasText("人人") || !tt.HasText("TV") {
-		t.Fatalf("hovering VOD row did not reveal 人人/TV tabs: %q", tt.Texts())
-	}
 	if err := tt.Click("切换到 TV"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.mode != modeTVBox {
-		t.Fatalf("clicking TV inline tab: mode=%v", a.mode)
+		t.Fatalf("clicking TV card: mode=%v", a.mode)
 	}
 	a.brandMenuOpen = true
-	tt.Frame()
-	tvRow, ok := tt.Find("切换到 TV")
-	if !ok {
-		t.Fatalf("TV row missing: %q", tt.Texts())
-	}
-	tt.Move(tvRow.X+tvRow.W/2, tvRow.Y+tvRow.H/2)
 	tt.Frame()
 	if err := tt.Click("切换到 人人"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if a.mode != modeRenren {
-		t.Fatalf("clicking 人人 inline tab: mode=%v", a.mode)
+		t.Fatalf("clicking 人人 card: mode=%v", a.mode)
 	}
 }
 

@@ -1036,6 +1036,7 @@ var enText = map[string]string{
 	"退出聚合视频":      "Quit JuStream",
 	"关闭窗口并退出程序":   "Close the window and quit the app",
 	"%s·副":        "%s · Side",
+	"副":           "Side",
 	"顺序和显示":       "Order and visibility",
 	"上移":          "Move up",
 	"%s 上移":       "Move %s up",
