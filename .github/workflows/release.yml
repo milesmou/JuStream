@@ -128,9 +128,6 @@ jobs:
             throw "Missing built executable: $exePath"
           }
 
-          $zipName = "$($env:SLUG)-$($env:VERSION)-windows-x64.zip"
-          Compress-Archive -Path $exePath -DestinationPath (Join-Path $stageDir $zipName) -CompressionLevel Optimal -Force
-
           $tarName = "$($env:SLUG)-$($env:VERSION)-windows-amd64.tar.gz"
           $manifestName = 'update-windows-amd64.json'
           foreach ($name in @($tarName, $manifestName)) {
