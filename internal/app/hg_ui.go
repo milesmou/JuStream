@@ -28,7 +28,10 @@ func (a *app) hgView(c *ui.Context) {
 			})
 			return
 		}
-		a.hgDock(c, h, winH)
+		hideDock := a.hgPlaying()
+		if !hideDock {
+			a.hgDock(c, h, winH)
+		}
 		a.topRight(c)
 		if h.root == hgRootOrbit && h.top() == nil && !(h.svc == nil && h.err != "") {
 			a.hgOrbitView(c, h)
@@ -37,7 +40,11 @@ func (a *app) hgView(c *ui.Context) {
 		ui.Row(c.Key("hg-main-row")).Fill().AlignItems(ui.Stretch).Children(func() {
 			ui.Column(c.Key("hg-main")).Grow(1).Children(func() {
 				a.hgTopBar(c, h)
-				ui.Column(c.Key("hg-main-body")).Grow(1).PaddingStart(a.pageLeft()).Children(func() {
+				bodyPad := a.pageLeft()
+				if hideDock {
+					bodyPad = dockAwayLeft
+				}
+				ui.Column(c.Key("hg-main-body")).Grow(1).PaddingStart(bodyPad).Children(func() {
 					if h.svc == nil && h.err != "" {
 						a.hgInitErrorView(c, h)
 						return

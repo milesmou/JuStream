@@ -154,7 +154,7 @@ func (a *app) biliView(c *ui.Context) {
 			a.biliDownloadPickerDialog(c)
 			return
 		}
-		hideDock := !a.theater && a.biliPlaying() && a.biliImmersiveWatch() && !a.commentsBelow
+		hideDock := !a.theater && (a.biliPlaying() || a.biliLivePlaying())
 		if !hideDock {
 			a.biliDock(c, b, winH)
 		}
@@ -163,7 +163,11 @@ func (a *app) biliView(c *ui.Context) {
 			a.biliTopBar(c, b)
 			bodyPad := a.pageLeft()
 			if hideDock {
-				bodyPad = 0
+				if a.biliPlaying() && a.biliImmersiveWatch() && !a.commentsBelow {
+					bodyPad = 0
+				} else {
+					bodyPad = dockAwayLeft
+				}
 			}
 			ui.Column(c.Key("bili-main-body")).Grow(1).MinHeight(0).PaddingStart(bodyPad).Children(func() {
 				if top := b.top(); top != nil {

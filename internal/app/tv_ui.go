@@ -35,11 +35,18 @@ func (a *app) tvView(c *ui.Context) {
 			a.tvPanLoginOverlay(c, t)
 			return
 		}
-		a.tvDock(c, t, winH)
+		hideDock := playing
+		if !hideDock {
+			a.tvDock(c, t, winH)
+		}
 		a.topRight(c)
 		ui.Column(c.Key("tv-shell")).Fill().Children(func() {
 			a.tvTopBar(c, t)
-			ui.Column(c.Key("tv-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft()).Children(func() {
+			bodyPad := a.pageLeft()
+			if hideDock {
+				bodyPad = dockAwayLeft
+			}
+			ui.Column(c.Key("tv-main-body")).Grow(1).MinHeight(0).PaddingStart(bodyPad).Children(func() {
 				if top := t.top(); top != nil {
 					if top.kind == tvPageSearch {
 						a.tvSearchView(c, t, top.search)

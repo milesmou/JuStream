@@ -2756,3 +2756,38 @@ func TestBrandMenuModeInSplit(t *testing.T) {
 		t.Fatalf("dock 红果: main %v, side %v, split %v", a.mode, a.split.side, a.split.on)
 	}
 }
+
+func TestHGPlayerHidesLeftDockWhilePlaying(t *testing.T) {
+	t.Parallel()
+	svc := &playerStubHGService{
+		resolveFn: func(_ context.Context, epID string) (hg.Playback, error) {
+			return hg.Playback{
+				EpisodeID: epID, Duration: 90 * time.Second, ExpiresAt: time.Now().Add(10 * time.Minute),
+				Streams: []hg.Stream{{Definition: "720p", Codec: "h264", URL: "https://cdn.example/" + epID + ".mp4", Height: 720}},
+			}, nil
+		},
+	}
+	a, tt, _, _ := newHGPlayerTestEnv(t, svc, 90*time.Second)
+	a.switchMode(modeHongguo)
+	a.hgSelectRoot(hgRootDiscover)
+	tt.Frame()
+	if _, found := tt.Find("刷剧"); !found {
+		t.Fatalf("expected left sidebar item 刷剧 on discover page, got %q", tt.Texts())
+	}
+
+	a.hgOpenPlayer(hg.Series{ID: "ser-nodock", Title: "无侧栏短剧"}, []hg.Episode{{ID: "ep-1", Index: 1}}, 0)
+	waitUntil(t, a, tt, "episode playing", func() bool { return a.hg.player != nil && a.hg.player.pl.vp != nil && !a.hg.player.loading })
+	tt.Frame()
+	if _, found := tt.Find("刷剧"); found {
+		t.Fatalf("expected left sidebar hidden while playing video, got %q", tt.Texts())
+	}
+	if _, found := tt.Find("榜单"); found {
+		t.Fatalf("expected left sidebar hidden while playing video, got %q", tt.Texts())
+	}
+
+	a.hgPop()
+	tt.Frame()
+	if _, found := tt.Find("刷剧"); !found {
+		t.Fatalf("expected left sidebar restored after leaving player, got %q", tt.Texts())
+	}
+}

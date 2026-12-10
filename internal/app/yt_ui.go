@@ -25,11 +25,18 @@ func (a *app) ytView(c *ui.Context) {
 			})
 			return
 		}
-		a.ytDock(c, y, winH)
+		hideDock := a.ytPlaying()
+		if !hideDock {
+			a.ytDock(c, y, winH)
+		}
 		a.topRight(c)
 		ui.Column(c.Key("yt-shell")).Fill().Children(func() {
 			a.ytTopBar(c, y)
-			ui.Column(c.Key("yt-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft()).Children(func() {
+			bodyPad := a.pageLeft()
+			if hideDock {
+				bodyPad = dockAwayLeft
+			}
+			ui.Column(c.Key("yt-main-body")).Grow(1).MinHeight(0).PaddingStart(bodyPad).Children(func() {
 				if top := y.top(); top != nil {
 					switch top.kind {
 					case ytPageSearch:

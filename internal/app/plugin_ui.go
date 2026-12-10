@@ -54,11 +54,18 @@ func (a *app) pluginView(c *ui.Context) {
 			})
 			return
 		}
-		a.pluginDock(c, p, winH)
+		hideDock := a.pluginPlaying()
+		if !hideDock {
+			a.pluginDock(c, p, winH)
+		}
 		a.topRight(c)
 		ui.Column(c.Key(prefix + "-shell")).Fill().Children(func() {
 			a.pluginTopBar(c, p)
-			ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(a.pageLeft()).Children(func() {
+			bodyPad := a.pageLeft()
+			if hideDock {
+				bodyPad = dockAwayLeft
+			}
+			ui.Column(c.Key(prefix + "-main-body")).Grow(1).MinHeight(0).PaddingStart(bodyPad).Children(func() {
 				if top := p.top(); top != nil {
 					switch top.kind {
 					case pluginPageSearch:
