@@ -28,7 +28,7 @@ func isJuStreamRelease(req *http.Request) bool {
 		(parts[0] == "latest" && parts[1] == "download" || parts[0] == "download" && parts[1] != "")
 }
 
-func (m releaseMirror) getJuStreamRelease(req *http.Request) (*http.Response, error) {
+func (m *releaseMirror) getJuStreamRelease(req *http.Request) (*http.Response, error) {
 	for _, host := range githubReleaseMirrors {
 		if err := req.Context().Err(); err != nil {
 			return nil, err
@@ -49,7 +49,7 @@ func (m releaseMirror) getJuStreamRelease(req *http.Request) (*http.Response, er
 
 // Follow redirects within each attempt so a broken redirect or CDN response
 // can fall through to the next mirror. Limit the wait for headers only.
-func (m releaseMirror) getReleaseFrom(req *http.Request, host string, timeout time.Duration) (*http.Response, error) {
+func (m *releaseMirror) getReleaseFrom(req *http.Request, host string, timeout time.Duration) (*http.Response, error) {
 	ctx, cancel := context.WithCancel(req.Context())
 	r := req.Clone(ctx)
 	if host != "github.com" {

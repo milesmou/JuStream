@@ -5,6 +5,7 @@ import (
 	"context"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -629,6 +630,7 @@ func (a *app) ensureTV() *tvApp {
 // MyTV mode, keeping the player page on the stack so returning resumes.
 func (a *app) tvSuspend() {
 	if a.tv != nil {
+		a.tvClosePanLogin()
 		a.tv.subDialogOpen = false
 		a.tv.siteMenuOpen = false
 		a.tvCheckpoint(true)
@@ -861,7 +863,43 @@ func (a *app) applyMode(next appMode) {
 		a.redrawerMode(next)
 	}
 	a.saveSettings()
+	a.scheduleHeapTrim()
 	a.redraw()
+}
+
+// releaseIdleWebViews destroys background WebViews that have no active eval,
+// login modal, or pinned layout so hidden windows do not keep WebContent alive.
+func (a *app) releaseIdleWebViews() {
+	if a.web.warmIdle() && (a.sheet == nil || !a.signedIn) {
+		a.web.destroy()
+	}
+	if a.ttWeb.warmIdle() {
+		a.ttWeb.destroy()
+	}
+	if a.ytWeb.warmIdle() {
+		a.ytWeb.destroy()
+	}
+	a.destroyGuestLiveSignerIfIdle()
+}
+
+// scheduleHeapTrim coalesces an asynchronous FreeOSMemory pass after dropping
+// an outgoing mode's bitmaps or hiding the window to the tray. Headless unit
+// tests skip OS scavenging unless heapTrimFn is explicitly set.
+func (a *app) scheduleHeapTrim() {
+	fn := a.heapTrimFn
+	if fn == nil {
+		if a.win == nil {
+			return
+		}
+		fn = debug.FreeOSMemory
+	}
+	if !a.heapTrimBusy.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer a.heapTrimBusy.Store(false)
+		fn()
+	}()
 }
 
 const modeCount = int(modePlugin) + 1
@@ -1785,28 +1823,6 @@ func (a *app) brandMenu(c *ui.Context, x float32) {
 	})
 }
 
-func (a *app) brandMenuPopoutButton(c *ui.Context, m appMode, size float32) {
-	if !sideable(m) {
-		return
-	}
-	inSplitWin := a.split.on && a.split.detached && a.split.side == m
-	label := "在副屏窗口打开 " + a.modeTitle(m)
-	b := ui.ButtonBase(c.Key("mode-popout:"+m.String())).Size(size, size).Radius(6).Center().Shrink(0).FocusRing(false).
-		Label(tl(label)).Tooltip(tl("在副屏窗口打开"))
-	switch {
-	case inSplitWin:
-		b.Background(pal.accent.Alpha(onOff(b.Hovered(), float32(0.24), 0.14))).Border(1, pal.accent.Alpha(0.5))
-	case b.Hovered() || b.FocusVisible():
-		b.Background(pal.press).Border(1, pal.hairline)
-	}
-	b.Children(func() {
-		ui.Icon(c, iconExternalWindow).Size(12.5, 12.5).TextColor(onOff(inSplitWin || b.Hovered(), pal.accent, pal.muted))
-	})
-	if b.Clicked() {
-		a.openSplitWindow(m)
-	}
-}
-
 func (a *app) brandMenuGroupRow(c *ui.Context, g modeGroup, groupIdx int) {
 	keyText := modeGroupKeyName(groupIdx)
 	if len(g.modes) == 1 {
@@ -1842,7 +1858,6 @@ func (a *app) brandMenuGroupRow(c *ui.Context, g modeGroup, groupIdx int) {
 				a.brandMenuOpen = false
 			}
 			ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-				a.brandMenuPopoutButton(c, m, 24)
 				if keyText != "" {
 					ui.Text(c, tl(keyText)).FontSize(11).TextColor(pal.faint).SingleLine()
 				}
@@ -1963,15 +1978,11 @@ func (a *app) brandMenuGroupRow(c *ui.Context, g modeGroup, groupIdx int) {
 					if tb.Dragging() {
 						a.brandMenuOpen = false
 					}
-					a.brandMenuPopoutButton(c, m, 20)
 				}
 			})
 		}
 
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if !hovered {
-				a.brandMenuPopoutButton(c, primary, 24)
-			}
 			if keyText != "" {
 				ui.Text(c, tl(keyText)).FontSize(11).TextColor(pal.faint).SingleLine()
 			}

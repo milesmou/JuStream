@@ -4,21 +4,21 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.1-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.2-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.1`（commit [`cc903b2`](https://github.com/margbug01/MyDouyin/commit/cc903b28f22c0a527af5afac1fe629aa8c6524da)，2026-12-09，选择性合入）
+- **对齐基线版本**：`v0.3.2`（commit [`f3d6b43`](https://github.com/margbug01/MyDouyin/commit/f3d6b43ede1db15d14290fffa227424e0e6d1886)，2026-12-10，选择性合入）
 
-- **最近同步**：合入上游 [v0.3.1](https://github.com/margbug01/MyDouyin/tree/v0.3.1) 的纯 Go `moejs` 插件运行时、「插件市场」与内置「懂片帝」插件、无头 Linux / Docker 客厅伴侣服务端（`mydouyin-companion`）与内嵌管理 WebUI、同进程双屏独立副窗口与 CLI 唤醒、B 站 App 个性化推荐流/卡片不感兴趣与拉黑/纯 Go DASH 批量下载、番茄小说段评/章评/书评同步与双端排版及大书架云同步加固、后台/最小化/托盘自动连播修复、浅色全屏去白角、清屏底部细进度条、短视频长简介展开、MyTV `okhttp` UA 兼容、纯音频防误报及弱网 CDN 规避与 macOS VOD 代理修复。保留 JuStream 品牌与发布版本号、已下线频道取舍、Windows 窄栏/无左边缘浮窗及 Android TV 窄栏与独立卡片模式切换布局，上游 `PROGRESS.md`、`CHANGELOG.md` 与 `mygo.json` 版本变更不合入。
+- **最近同步**：合入上游 [v0.3.2](https://github.com/margbug01/MyDouyin/tree/v0.3.2) 的 B 站多 CDN 并行 DASH 加速与收藏夹批量管理、抖音点击章节列表/视频缩放与铺满/可定制侧栏（含我的喜欢与我的收藏，保留本地移除引力场与下载简写）/TV 端搜索分页与作者主页、红果播完尾集自动连播下一季、Android TV 睡眠定时器/缓存与前景内存回收及内联 `TvIcons` 瘦身、Android 6/8 更新安装器兜底加固、番茄书架失效章节恢复与云进度提取加固、隐身模式隐藏窗口自动暂停、网盘登录 WebView 销毁与空闲内存回收、副窗口布局与品牌菜单精简、Windows 兼容软件渲染与 HDR/叠加层诊断、Windows ARM64 `MFTEnumEx` ABI 修复及懂片帝插件极速起播/全量弹幕时间线/插件更新提示。保留 JuStream 品牌/图标/发布版本号、本仓库更新检测源、已下线频道取舍、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏与独立卡片模式切换布局，上游 `CHANGELOG.md`、`mygo.json` 版本变更与品牌图标变更不合入。
 
 ## 本仓库改动记录
 
 - **品牌与图标**：中文名改为 **聚合视频（JuStream）**，Windows 可执行文件命名为 `JuStream.exe`。重设计桌面端、托盘与 Android TV 应用图标及电视横幅，各内容模式保留独立图标。
-- **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）、**macOS `arm64`**（`go tool mygo build -platform darwin/arm64 -skip-dmg`）与 **Android TV `arm64-v8a` 单包**，均通过 GitHub Actions 手动触发工作流（`.github/workflows/release.yml`）打包并发布到 GitHub Releases；Android TV 开启 `jniLibs.useLegacyPackaging = true` 压缩存储原生库以减小 APK 体积。
+- **打包目标精简**：仅打包发布 **Windows x64 单文件版**（`go tool mygo build -skip-installer`）、**macOS `arm64`**（`go tool mygo build -platform darwin/arm64 -skip-dmg`）与 **Android TV `arm64-v8a` 单包**，均通过 GitHub Actions 手动触发工作流（`.github/workflows/release.yml`）打包并发布到 GitHub Releases。
 - **更新检测源切换**：Windows 与 Android TV 从本仓库 GitHub Releases（`milesmou/JuStream`）检查并下载更新，依次尝试 `gh-proxy.com`、`ghproxy.net` 和 GitHub 直连。每条线路最多等待响应头 3 秒。
 - **内容模式**：Windows 与 Android TV 已下线 YouTube 和 TikTok，默认打开第一个频道（红果），旧的或已下线的启动模式设置会回退到首个可见频道。
 - **Windows 导航栏**：左侧导航嵌入页面，使用固定宽度的窄栏，图标下方显示菜单名称。「下载列表」统一简写为「下载」，移除红果与抖音的「引力场」入口（红果默认进入「发现」，抖音默认进入「精选」）。

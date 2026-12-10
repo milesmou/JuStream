@@ -16,11 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ViewModule
+import dev.margbug.mydouyin.tv.ui.theme.TvIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,15 +94,15 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         RailItem(
-            "搜索", Icons.Outlined.Search, selected = vm.page == Page.SEARCH,
+            "搜索", TvIcons.Search, selected = vm.page == Page.SEARCH,
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.SEARCH) }
         RailItem(
-            "续看", Icons.Outlined.History, selected = vm.page == Page.HISTORY,
+            "续看", TvIcons.History, selected = vm.page == Page.HISTORY,
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.HISTORY) }
         RailItem(
-            "模式", Icons.Outlined.ViewModule,
+            "模式", TvIcons.ViewModule,
             description = "${vm.modeInfo().label} · 切换模式",
         ) { vm.intent(UiIntent.OpenModePicker) }
 
@@ -124,7 +120,7 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
             }
         }
         RailItem(
-            "设置", Icons.Outlined.Settings,
+            "设置", TvIcons.Settings,
             selected = vm.page == Page.SETTINGS || vm.page == Page.COMPANION,
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.SETTINGS) }
