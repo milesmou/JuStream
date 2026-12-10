@@ -1,9 +1,14 @@
 package dev.margbug.mydouyin.tv.ui
 
+import dev.margbug.mydouyin.tv.core.Detail
 import dev.margbug.mydouyin.tv.core.Episode
+import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
+import dev.margbug.mydouyin.tv.core.Route
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,5 +86,39 @@ class HongguoPreloadTest {
         val withOutro = hongguoSession(skipOutroSec = 10)
         assertFalse(canSeamlessAutoAdvance(withOutro, isShortFeed = true, autoplayNext = true, skipIntroOutro = true, sleepTimerState = SleepTimerState.Off))
         assertTrue(canSeamlessAutoAdvance(withOutro, isShortFeed = true, autoplayNext = true, skipIntroOutro = false, sleepTimerState = SleepTimerState.Off))
+    }
+
+    @Test
+    fun detailPreloadTargetsResumeOrFirstEpisodeForHongguoOnly() {
+        val card = MediaCard(source = Mode.HONGGUO, id = "series-1", title = "测试短剧")
+        val route = Route(
+            id = "route-0",
+            name = "选集",
+            episodes = listOf(
+                Episode(index = 0, id = "ep-1", title = "第1集"),
+                Episode(index = 1, id = "ep-2", title = "第2集"),
+            ),
+        )
+
+        // Default to first episode when resumeEpisodeIndex is 0.
+        val freshDetail = Detail(card = card, routes = listOf(route), resumeRouteId = "route-0", resumeEpisodeIndex = 0)
+        assertEquals(
+            PlayRequest(source = Mode.HONGGUO, id = "series-1", routeId = "route-0", episodeIndex = 0, episodeId = "ep-1"),
+            hongguoDetailPreloadRequest(freshDetail, card),
+        )
+
+        // Match resume episode when history points to episode 2.
+        val resumedDetail = freshDetail.copy(resumeEpisodeIndex = 1, resumePositionSec = 25)
+        assertEquals(
+            PlayRequest(source = Mode.HONGGUO, id = "series-1", routeId = "route-0", episodeIndex = 1, episodeId = "ep-2"),
+            hongguoDetailPreloadRequest(resumedDetail, card),
+        )
+
+        // Skip upcoming reservation-only series and non-Hongguo modes.
+        val upcomingCard = card.copy(extra = buildJsonObject { put("reservationOnly", true) })
+        assertNull(hongguoDetailPreloadRequest(freshDetail.copy(card = upcomingCard), upcomingCard))
+
+        val biliCard = MediaCard(source = Mode.BILI, id = "BV123")
+        assertNull(hongguoDetailPreloadRequest(freshDetail.copy(card = biliCard), biliCard))
     }
 }

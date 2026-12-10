@@ -76,8 +76,10 @@ import dev.margbug.mydouyin.tv.remote.openActionFor
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -294,6 +296,28 @@ internal fun canSeamlessAutoAdvance(
     if (!isShortFeed && !autoplayNext) return false
     if (skipIntroOutro && session.skipOutroSec > 0) return false
     return true
+}
+
+/**
+ * Returns the target episode [PlayRequest] to warm in the background as soon as a Hongguo
+ * detail page loads, matching the primary Play/Resume button in [DetailScreen].
+ */
+internal fun hongguoDetailPreloadRequest(detail: Detail, fallbackCard: MediaCard): PlayRequest? {
+    val card = detail.card ?: fallbackCard
+    if (card.source != Mode.HONGGUO || card.isLive || card.reservationOnly()) return null
+    val routeId = detail.resumeRouteId.ifEmpty { detail.routes.firstOrNull()?.id.orEmpty() }
+    val route = detail.routes.firstOrNull { it.id == routeId } ?: detail.routes.firstOrNull() ?: return null
+    val episodes = route.episodes
+    if (episodes.isEmpty()) return null
+    val targetEp = episodes.firstOrNull { it.index == detail.resumeEpisodeIndex } ?: episodes.first()
+    return PlayRequest(
+        source = card.source,
+        id = card.id,
+        routeId = route.id,
+        episodeIndex = targetEp.index,
+        episodeId = targetEp.id,
+        extra = card.extra,
+    )
 }
 
 /** The feed being watched. Its queue grows as more cards load. */
@@ -556,6 +580,8 @@ class AppViewModel internal constructor(
     var liveList by mutableStateOf<LiveList?>(null)
         private set
     private var resolveJob: Job? = null
+    private var detailPrefetchDeferred: Deferred<Result<PlaySession>>? = null
+    private var detailPrefetchKey: String? = null
     private var episodePrefetchJob: Job? = null
     private var episodePrefetchKey: String? = null
     private val prefetched = HashMap<String, PlaySession>()
@@ -1178,6 +1204,28 @@ class AppViewModel internal constructor(
                 { det -> d.copy(load = Load.Ready(det), routeId = det.resumeRouteId.ifEmpty { det.routes.firstOrNull()?.id.orEmpty() }) },
                 { d.copy(load = Load.Failed(errorOf(it))) },
             )
+            r.onSuccess { det -> prefetchHongguoDetail(det, card) }
+        }
+    }
+
+    private fun prefetchHongguoDetail(det: Detail, fallbackCard: MediaCard) {
+        if (remote is RemoteState.LongPlayer || remote is RemoteState.ShortFeed) return
+        val c = client ?: return
+        val req = hongguoDetailPreloadRequest(det, fallbackCard) ?: return
+        val key = keyOf(req)
+        if (prefetched.containsKey(key)) return
+        if (detailPrefetchKey == key && detailPrefetchDeferred?.isActive == true) return
+        detailPrefetchDeferred?.cancel()
+        detailPrefetchKey = key
+        val deferred = viewModelScope.async { runCatching { c.play(req) } }
+        detailPrefetchDeferred = deferred
+        viewModelScope.launch {
+            val res = runCatching { deferred.await() }.getOrNull() ?: return@launch
+            res.onSuccess { session -> prefetched[key] = session }
+            if (detailPrefetchDeferred === deferred) {
+                detailPrefetchDeferred = null
+                detailPrefetchKey = null
+            }
         }
     }
 
@@ -1229,8 +1277,21 @@ class AppViewModel internal constructor(
         episodePrefetchJob = null
         episodePrefetchKey = null
         resolveJob = viewModelScope.launch {
-            val cached = prefetched.remove(keyOf(request))
-            val r = if (cached != null) Result.success(cached) else runCatching { c.play(request) }
+            val reqKey = keyOf(request)
+            val cached = prefetched.remove(reqKey)
+            val inflight = if (cached == null && detailPrefetchKey == reqKey) {
+                detailPrefetchDeferred.also {
+                    detailPrefetchDeferred = null
+                    detailPrefetchKey = null
+                }
+            } else {
+                null
+            }
+            val r = when {
+                cached != null -> Result.success(cached)
+                inflight != null -> inflight.await().also { prefetched.remove(reqKey) }
+                else -> runCatching { c.play(request) }
+            }
             ensureActive()
             r.onSuccess { s ->
                 if (remote is RemoteState.LongPlayer || remote is RemoteState.ShortFeed) {
