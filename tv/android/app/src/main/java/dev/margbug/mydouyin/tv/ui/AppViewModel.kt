@@ -513,38 +513,19 @@ data class LiveList(val groups: List<Pair<String, List<MediaCard>>>, val index: 
     }
 }
 
-enum class KeyboardLayout { T9, LETTERS }
-
-/**
- * The search box and its remote keyboard. Both layouts type real characters into [text]; on T9 a
- * lettered key first opens [picking], its letters and digit to choose from (#305).
- */
 data class SearchUi(
     val text: String = "",
-    val layout: KeyboardLayout = KeyboardLayout.T9,
-    val picking: String? = null,
     val suggest: SuggestResponse = SuggestResponse(),
     val submission: SearchSubmission? = null,
     /** When non-null, search is locked strictly to this single platform (#469). */
     val lockedMode: Mode? = null,
 ) {
-    fun press(key: String): SearchUi =
-        if (layout == KeyboardLayout.T9 && T9.options(key).isNotEmpty()) copy(picking = key) else copy(text = text + key, picking = null)
-
-    fun pick(char: String) = copy(text = text + char, picking = null)
-    fun cancelPick() = copy(picking = null)
-    fun backspace() = copy(text = text.dropLast(1), picking = null)
-    fun withText(value: String) = copy(text = value, picking = null)
-
-    /** Switching layouts keeps what was typed: both type the same characters. */
-    fun toggleLayout() = copy(layout = if (layout == KeyboardLayout.T9) KeyboardLayout.LETTERS else KeyboardLayout.T9, picking = null)
-
     /** The core answers a typed query without hot words; keep the last ones for [candidates]. */
     fun withSuggest(r: SuggestResponse) = copy(suggest = if (r.hot.isEmpty()) r.copy(hot = suggest.hot) else r)
 
     /** Words offered next to the keyboard: the source's suggestions, then recent and hot words matching [text]. */
     fun candidates(): List<String> =
-        (suggest.suggestions + (suggest.recent + suggest.hot).filter { T9.matches(text, it) }).distinct()
+        (suggest.suggestions + (suggest.recent + suggest.hot).filter { SearchInitials.matches(text, it) }).distinct()
 }
 
 data class SearchSubmission(
@@ -910,7 +891,7 @@ class AppViewModel internal constructor(
         return apply(RemoteMachine.onKey(remote, input))
     }
 
-    /** Back inside a pane with its own depth (disk folders, the pairing pad, the T9 letter picker, single-mode search) steps back there first. */
+    /** Back inside a pane with its own depth steps back there first. */
     private fun backInsidePage(): Boolean = when {
         page == Page.COMPANION && pairing != null -> { cancelPairing(); true }
         page == Page.COMPANION && companionManualOpen -> { closeCompanionManual(); true }
@@ -919,16 +900,8 @@ class AppViewModel internal constructor(
             run(Effect.FocusContent)
             true
         }
-        page == Page.SEARCH && search.picking != null -> { cancelPick(); true }
         page == Page.SEARCH && search.lockedMode != null -> exitModeSearch()
         page == Page.FEED && currentChannel()?.kind == ChannelKind.DISK && disk != null -> diskUp()
-        else -> false
-    }
-
-    /** Number keys on remotes that have them: the pairing code, else the T9 keyboard. */
-    fun onDigit(digit: String): Boolean = when {
-        page == Page.COMPANION && pairing != null -> { pairDigit(digit); true }
-        page == Page.SEARCH && remote == RemoteState.BrowseContent -> { pressKey(digit); true }
         else -> false
     }
 
@@ -2259,7 +2232,7 @@ class AppViewModel internal constructor(
         }
         searchReturnPage = returnPage
         searchReturnFocusKey = restoreKey
-        search = SearchUi(layout = search.layout, lockedMode = targetMode)
+        search = SearchUi(lockedMode = targetMode)
         focusedTarget = FocusedTarget.ContentOther
         restoreFocusKey = null
         page = Page.SEARCH
@@ -2285,20 +2258,13 @@ class AppViewModel internal constructor(
         return true
     }
 
-    /** An on-screen key or a remote's number key: types it, or opens its T9 letter picker. */
-    fun pressKey(key: String) = edit(search.press(key))
-    fun pickLetter(char: String) = edit(search.pick(char))
-    fun cancelPick() = edit(search.cancelPick())
-    fun backspace() = edit(search.backspace())
-    fun setSearchText(text: String) = edit(search.withText(text))
-    fun clearInput() = setSearchText("")
-    fun toggleKeyboard() = edit(search.toggleLayout())
-
-    private fun edit(next: SearchUi) {
-        val typed = next.text != search.text
-        search = next
-        if (typed) loadSuggest()
+    fun setSearchText(text: String) {
+        if (text == search.text) return
+        search = search.copy(text = text)
+        loadSuggest()
     }
+
+    fun clearInput() = setSearchText("")
 
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
@@ -2732,13 +2698,11 @@ class AppViewModel internal constructor(
     fun toggleCompanionManual() { companionManualOpen = !companionManualOpen }
     fun closeCompanionManual() { companionManualOpen = false }
 
-    fun pairDigit(d: String) {
+    fun setPairingCode(text: String) {
         val p = pairing ?: return
         if (p.busy) return
-        val code = when (d) {
-            "⌫" -> p.code.dropLast(1)
-            else -> (p.code + d).take(6)
-        }
+        val code = text.filter { it in '0'..'9' }.take(6)
+        if (code == p.code) return
         pairing = p.copy(code = code, error = "")
         if (code.length == 6) submitPairing()
     }

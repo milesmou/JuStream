@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.core.CoreClient
@@ -284,7 +286,7 @@ class TvNavigationAndModalTest {
     }
 
     @Test
-    fun companionManualPadClosesOnBackBeforeReturningToSettings() {
+    fun companionManualFieldAcceptsTextAndClosesOnBackBeforeReturningToSettings() {
         val vm = createReadyVm()
         composeRule.setContent {
             CompositionLocalProvider(LocalIsTv provides true) {
@@ -304,6 +306,8 @@ class TvNavigationAndModalTest {
         pumpFrames()
         assertTrue(vm.companionManualOpen)
         composeRule.onNodeWithText("手动输入电脑地址").assertExists()
+        composeRule.onNode(hasSetTextAction()).assertIsFocused().performTextInput("192.168.31.88:54321")
+        composeRule.onNodeWithText("192.168.31.88:54321").assertExists()
 
         // First Back closes the manual input pad while staying inside CompanionPane.
         composeRule.runOnIdle { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }

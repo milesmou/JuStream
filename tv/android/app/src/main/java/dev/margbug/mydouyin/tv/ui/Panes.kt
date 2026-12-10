@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -70,7 +69,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -95,9 +94,6 @@ import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ search
 
-private val LETTER_KEYS = ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").map { it.toString() }
-
-/** Remote keyboard (T9 pinyin initials or A–Z), candidates, and results per source. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchPane(vm: AppViewModel) {
@@ -108,16 +104,22 @@ fun SearchPane(vm: AppViewModel) {
     val s = vm.search
     val locked = s.lockedMode
     val lockedInfo = locked?.let { vm.modeInfo(it) }
-    val firstKeyFocus = remember { FocusRequester() }
-    LaunchedEffect(locked, s.layout) {
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(locked) {
         if (locked != null) {
             repeat(3) {
                 withFrameNanos { }
-                if (runCatching { firstKeyFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                if (runCatching { fieldFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }
-    Column(Modifier.fillMaxSize().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    fun submit(word: String, allSources: Boolean = false) {
+        if (word.isBlank()) return
+        keyboard?.hide()
+        vm.submitSearch(word, allSources)
+    }
+    Column(Modifier.fillMaxSize().imePadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (lockedInfo != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -144,28 +146,24 @@ fun SearchPane(vm: AppViewModel) {
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.width(264.dp).focusRestorer(firstKeyFocus), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    s.text.ifEmpty {
-                        if (lockedInfo != null) "搜索 ${lockedInfo.label}（${if (s.layout == KeyboardLayout.T9) "按数字键选首字母" else "输入首字母或英文"}）"
-                        else if (s.layout == KeyboardLayout.T9) "按数字键选首字母" else "输入拼音首字母或英文"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (s.text.isEmpty()) TvColors.textFaint else TvColors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().background(TvColors.surface, RoundedCornerShape(10.dp)).padding(14.dp),
+            Column(Modifier.width(264.dp).focusRestorer(fieldFocus), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SystemInputField(
+                    value = s.text,
+                    onValueChange = vm::setSearchText,
+                    placeholder = if (lockedInfo == null) "搜索视频、剧集或作者" else "输入${lockedInfo.label}搜索关键词",
+                    modifier = Modifier.focusRequester(fieldFocus)
+                        .onFocusChanged { if (it.isFocused) vm.onNonCardContentFocused() },
+                    imeAction = ImeAction.Search,
+                    onSubmit = { submit(s.text) },
                 )
-                if (s.layout == KeyboardLayout.T9) T9Keypad(vm, s.picking, firstKeyFocus) else LetterKeypad(vm, firstKeyFocus)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("⌫", vm::backspace, onFocus = { if (it) vm.onNonCardContentFocused() })
+                    PillButton("搜索", { submit(s.text) }, selected = true, onFocus = { if (it) vm.onNonCardContentFocused() })
                     PillButton("清空", vm::clearInput, onFocus = { if (it) vm.onNonCardContentFocused() })
-                    PillButton(if (s.layout == KeyboardLayout.T9) "A–Z" else "T9", vm::toggleKeyboard, onFocus = { if (it) vm.onNonCardContentFocused() })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("搜索", { vm.submitSearch(s.text) }, selected = true, onFocus = { if (it) vm.onNonCardContentFocused() })
-                    PillButton("手机输入", vm::openPhoneRemote, leading = "📱", onFocus = { if (it) vm.onNonCardContentFocused() })
-                }
+                PillButton("手机输入", {
+                    keyboard?.hide()
+                    vm.openPhoneRemote()
+                }, leading = "📱", onFocus = { if (it) vm.onNonCardContentFocused() })
             }
             val candidates = s.candidates()
             LazyColumn(
@@ -178,7 +176,7 @@ fun SearchPane(vm: AppViewModel) {
                     val recent = word in s.suggest.recent
                     PillButton(
                         word,
-                        { vm.submitSearch(word) },
+                        { submit(word) },
                         Modifier.fillMaxWidth(),
                         leading = if (recent) "↺" else if (word in s.suggest.hot) "🔥" else null,
                         onFocus = { if (it) vm.onNonCardContentFocused() },
@@ -192,7 +190,7 @@ fun SearchPane(vm: AppViewModel) {
                 val submission = s.submission
                 val query = submission?.query ?: s.text.trim()
                 if (locked == null) {
-                    SearchScopeButton(query, submission, vm::submitSearch)
+                    SearchScopeButton(query, submission, ::submit)
                 }
                 if (submission == null) {
                     StatusMessage(if (lockedInfo != null) "输入关键词搜索 ${lockedInfo.label}，或用手机扫码输入" else "挑一个词，或者用手机扫码输入")
@@ -447,102 +445,6 @@ private fun UserCardView(card: MediaCard, onClick: () -> Unit, onFocused: (() ->
     }
 }
 
-@Composable
-private fun LetterKeypad(vm: AppViewModel, firstKeyFocus: FocusRequester) {
-    LETTER_KEYS.chunked(6).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { k ->
-                TvSurface(
-                    onClick = { vm.pressKey(k) },
-                    onFocus = { if (it) vm.onNonCardContentFocused() },
-                    modifier = Modifier
-                        .size(37.dp)
-                        .then(if (k == "A") Modifier.focusRequester(firstKeyFocus) else Modifier),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Text(k, style = MaterialTheme.typography.titleSmall, color = TvColors.text, modifier = Modifier.align(Alignment.Center))
-                }
-            }
-        }
-    }
-}
-
-/**
- * Nine-key pad. A lettered key opens a picker over the pad with its letters and digit; OK types the
- * focused one, Back cancels ([AppViewModel.backInsidePage]), and focus goes back to the key either way.
- */
-@Composable
-private fun T9Keypad(vm: AppViewModel, picking: String?, firstKeyFocus: FocusRequester) {
-    val keyFocus = remember(firstKeyFocus) {
-        T9.KEYS.keys.associateWith { k -> if (k == "1") firstKeyFocus else FocusRequester() }
-    }
-    val firstOption = remember { FocusRequester() }
-    var returnTo by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(picking) {
-        if (picking != null) {
-            returnTo = picking
-            runCatching { firstOption.requestFocus() }
-        } else {
-            returnTo?.let { runCatching { keyFocus.getValue(it).requestFocus() } }
-            returnTo = null
-        }
-    }
-    BackHandler(enabled = picking != null) { vm.cancelPick() }
-    Box {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            T9.KEYS.keys.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { k ->
-                        TvSurface(
-                            onClick = { vm.pressKey(k) },
-                            onFocus = { if (it) vm.onNonCardContentFocused() },
-                            modifier = Modifier.size(width = 82.dp, height = 54.dp).focusRequester(keyFocus.getValue(k))
-                                .focusProperties { canFocus = picking == null },
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(k, style = MaterialTheme.typography.titleSmall, color = TvColors.text)
-                                Text(T9.KEYS[k].orEmpty(), style = MaterialTheme.typography.labelSmall, color = TvColors.textDim)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (picking != null) {
-            Column(
-                Modifier.matchParentSize().background(TvColors.ground.copy(alpha = 0.92f), RoundedCornerShape(12.dp)),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("按键 $picking · 选一个字符", style = MaterialTheme.typography.labelMedium, color = TvColors.textDim)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val options = T9.options(picking)
-                    options.forEachIndexed { i, option ->
-                        TvSurface(
-                            onClick = { vm.pickLetter(option) },
-                            // The D-pad stays in the picker until a pick or Back.
-                            modifier = Modifier.size(width = 46.dp, height = 60.dp)
-                                .focusProperties {
-                                    up = FocusRequester.Cancel
-                                    down = FocusRequester.Cancel
-                                    if (i == 0) left = FocusRequester.Cancel
-                                    if (i == options.lastIndex) right = FocusRequester.Cancel
-                                }
-                                .then(if (i == 0) Modifier.focusRequester(firstOption) else Modifier),
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text(option, style = MaterialTheme.typography.headlineSmall, color = TvColors.text, modifier = Modifier.align(Alignment.Center))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                KeyHint("返回", "取消")
-            }
-        }
-    }
-}
 
 @Composable
 private fun TouchSearchPane(vm: AppViewModel) {
@@ -1182,6 +1084,7 @@ fun CompanionPane(vm: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(top = 8.dp, end = if (isTv) 80.dp else 0.dp, bottom = 24.dp)
             .focusRestorer(),
@@ -1219,7 +1122,7 @@ fun CompanionPane(vm: AppViewModel) {
             }
         }
         if (pairing != null) {
-            PairingPad(vm, pairing)
+            PairingField(vm, pairing)
             return@Column
         }
         if (c.saved.isNotEmpty()) {
@@ -1251,7 +1154,7 @@ fun CompanionPane(vm: AppViewModel) {
             )
         }
         if (manualOpen) {
-            ManualCompanionPad(
+            ManualCompanionField(
                 value = manualInput,
                 onValueChange = { manualInput = it },
                 error = manualError,
@@ -1402,44 +1305,25 @@ private fun SavedCompanionRow(item: SavedCompanion, vm: AppViewModel) {
     }
 }
 
-/** 6-digit pairing code typed with the D-pad (and the number keys on remotes that have them). */
 @Composable
-private fun PairingPad(vm: AppViewModel, p: PairUi) {
-    val isTv = LocalIsTv.current
-    val firstDigit = remember { FocusRequester() }
-    if (isTv) {
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            runCatching { firstDigit.requestFocus() }
-        }
+private fun PairingField(vm: AppViewModel, pairing: PairUi) {
+    val fieldFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { fieldFocus.requestFocus() }
     }
     BackHandler { vm.cancelPairing() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("输入「${p.peer.name.ifEmpty { p.peer.host }}」上显示的 6 位配对码", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            (0 until 6).forEach { i ->
-                Text(
-                    p.code.getOrNull(i)?.toString() ?: "",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TvColors.text,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.size(width = 52.dp, height = 64.dp).background(TvColors.surface, RoundedCornerShape(10.dp)).padding(top = 10.dp),
-                )
-            }
-        }
-        if (p.error.isNotEmpty()) Text(p.error, color = TvColors.danger, style = MaterialTheme.typography.bodySmall)
-        if (p.busy) Text("正在配对…", color = TvColors.textDim, style = MaterialTheme.typography.bodySmall)
-        listOf(listOf("1", "2", "3", "4", "5"), listOf("6", "7", "8", "9", "0", "⌫")).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { d ->
-                    PillButton(
-                        d,
-                        { vm.pairDigit(d) },
-                        modifier = if (isTv && d == "1") Modifier.focusRequester(firstDigit) else Modifier,
-                    )
-                }
-            }
-        }
+        Text("输入「${pairing.peer.name.ifEmpty { pairing.peer.host }}」上显示的 6 位配对码", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
+        SystemInputField(
+            value = pairing.code,
+            onValueChange = vm::setPairingCode,
+            placeholder = "6 位配对码",
+            modifier = Modifier.focusRequester(fieldFocus),
+            keyboardType = KeyboardType.Number,
+        )
+        if (pairing.error.isNotEmpty()) Text(pairing.error, color = TvColors.danger, style = MaterialTheme.typography.bodySmall)
+        if (pairing.busy) Text("正在配对…", color = TvColors.textDim, style = MaterialTheme.typography.bodySmall)
         PillButton("取消", vm::cancelPairing)
     }
 }

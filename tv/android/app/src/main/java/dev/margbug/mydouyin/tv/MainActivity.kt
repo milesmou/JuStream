@@ -125,14 +125,6 @@ class MainActivity : ComponentActivity() {
         if (!isTv && (code == KeyEvent.KEYCODE_BACK || vm.page == Page.SEARCH && event.isPrintingKey)) {
             return super.dispatchKeyEvent(event)
         }
-        if (code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && vm.onDigit((code - KeyEvent.KEYCODE_0).toString())) {
-                swallowed += code
-                return true
-            }
-            if (event.action == KeyEvent.ACTION_UP && swallowed.remove(code)) return true
-            return super.dispatchKeyEvent(event)
-        }
         val key = remoteKeyOf(code) ?: return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && repeats.dropDown(code, event.eventTime)) return true
         if (event.action == KeyEvent.ACTION_UP && repeats.dropUp(code, event.eventTime)) return true

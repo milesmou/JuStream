@@ -10,12 +10,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.core.CoreClient
@@ -218,8 +221,7 @@ class TvSingleModeSearchAndContextMenuTest {
         assertEquals(Page.SEARCH, vm.page)
         assertEquals(Mode.DOUYIN, vm.search.lockedMode)
         assertEquals(RemoteState.BrowseContent, vm.remote)
-        // Keypad receives focus immediately and "在所有来源中搜索" toggle is hidden in single-mode search.
-        composeRule.onNode(hasText("1") and hasClickAction()).assertIsFocused()
+        val searchField = composeRule.onNode(hasSetTextAction()).assertIsFocused()
         composeRule.onNodeWithText("仅当前平台").assertExists()
         composeRule.onNodeWithText("在所有来源中搜索").assertDoesNotExist()
 
@@ -230,13 +232,15 @@ class TvSingleModeSearchAndContextMenuTest {
         }
         assertTrue("suggest must only query douyin", suggestRequests.all { it.startsWith("douyin:") })
 
-        // Even if submitSearch(..., allSources = true) is invoked, locked single-mode search MUST stay on douyin (never all).
-        composeRule.runOnIdle { vm.submitSearch("猫咪", allSources = true) }
+        searchField.performTextInput("猫咪")
+        searchField.performImeAction()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             ShadowLooper.idleMainLooper()
             searchRequests.contains("douyin:猫咪")
         }
         assertFalse("single-mode search must NEVER call mode=all", searchRequests.any { it.startsWith("all:") })
+        assertEquals(Mode.DOUYIN, vm.search.submission?.mode)
+        composeRule.runOnIdle { vm.submitSearch("猫咪", allSources = true) }
         assertEquals(Mode.DOUYIN, vm.search.submission?.mode)
 
         // Pressing Back from single-mode search returns cleanly to the browse pane (not Rail, not exiting).

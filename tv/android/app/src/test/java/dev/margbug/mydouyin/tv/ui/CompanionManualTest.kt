@@ -40,15 +40,4 @@ class CompanionManualTest {
         assertNull(lanPrefixFromIpv4("169.254.1.2"))
         assertNull(lanPrefixFromIpv4("100.91.147.39"))
     }
-
-    @Test
-    fun appliesKeypadEdits() {
-        var s = applyManualKey("192.168.31.", "8")
-        s = applyManualKey(s, "8")
-        s = applyManualKey(s, ":")
-        s = applyManualKey(s, "5")
-        assertEquals("192.168.31.88:5", s)
-        assertEquals("192.168.31.88:", applyManualKey(s, "⌫"))
-        assertEquals("", applyManualKey(s, "清空"))
-    }
 }

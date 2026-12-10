@@ -4,38 +4,26 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.CompanionPeer
-import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -135,11 +123,6 @@ private fun isValidHostname(s: String): Boolean {
     return s.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' }
 }
 
-internal fun applyManualKey(current: String, key: String): String = when (key) {
-    "⌫" -> current.dropLast(1)
-    "清空" -> ""
-    else -> (current + key).take(MAX_MANUAL_ADDR_LEN)
-}
 
 internal fun lanPrefixFromIpv4(ip: String): String? {
     if (!isValidIpv4(ip)) return null
@@ -170,31 +153,8 @@ private fun detectLocalLanPrefixes(): List<String> = runCatching {
     ).mapNotNull(::lanPrefixFromIpv4).distinct().take(2)
 }.getOrDefault(emptyList())
 
-private fun hardwareKeyToManualChar(key: Key, shift: Boolean): String? = when (key) {
-    Key.Zero, Key.NumPad0 -> "0"
-    Key.One, Key.NumPad1 -> "1"
-    Key.Two, Key.NumPad2 -> "2"
-    Key.Three, Key.NumPad3 -> "3"
-    Key.Four, Key.NumPad4 -> "4"
-    Key.Five, Key.NumPad5 -> "5"
-    Key.Six, Key.NumPad6 -> "6"
-    Key.Seven, Key.NumPad7 -> "7"
-    Key.Eight, Key.NumPad8 -> "8"
-    Key.Nine, Key.NumPad9 -> "9"
-    Key.Period, Key.NumPadDot -> "."
-    Key.Semicolon -> if (shift) ":" else null
-    Key.Backspace, Key.Delete -> "⌫"
-    else -> null
-}
-
-private val MANUAL_KEY_ROWS = listOf(
-    listOf("1", "2", "3", "4", "5", "6"),
-    listOf("7", "8", "9", "0", ".", ":"),
-)
-
-/** D-pad and touch friendly manual IP[:port] entry pad for Companion pairing. */
 @Composable
-internal fun ManualCompanionPad(
+internal fun ManualCompanionField(
     value: String,
     onValueChange: (String) -> Unit,
     error: String,
@@ -202,25 +162,29 @@ internal fun ManualCompanionPad(
     onConfirm: (CompanionPeer) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val isTv = LocalIsTv.current
-    val accent = LocalAccent.current
     val prefixes = remember { detectLocalLanPrefixes().ifEmpty { listOf("192.168.") } }
-    val firstFocus = remember { FocusRequester() }
+    val fieldFocus = remember { FocusRequester() }
+
+    fun edit(text: String) {
+        onError("")
+        onValueChange(text.take(MAX_MANUAL_ADDR_LEN))
+    }
 
     fun submit() {
-        when (val res = parseManualCompanionAddress(value)) {
-            is ManualAddressResult.Invalid -> onError(res.message)
+        when (val result = parseManualCompanionAddress(value)) {
+            is ManualAddressResult.Invalid -> onError(result.message)
             is ManualAddressResult.Valid -> {
                 onError("")
-                onConfirm(CompanionPeer(name = res.label, host = res.host, port = res.port))
+                onConfirm(CompanionPeer(name = result.label, host = result.host, port = result.port))
             }
         }
     }
 
     LaunchedEffect(Unit) {
-        runCatching { firstFocus.requestFocus() }
+        withFrameNanos { }
+        runCatching { fieldFocus.requestFocus() }
     }
-    BackHandler { onCancel() }
+    BackHandler(onBack = onCancel)
 
     Column(
         modifier = Modifier
@@ -228,23 +192,7 @@ internal fun ManualCompanionPad(
             .background(TvColors.surface, RoundedCornerShape(14.dp))
             .border(1.dp, TvColors.focusFill, RoundedCornerShape(14.dp))
             .padding(18.dp)
-            .focusRestorer()
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (e.key == Key.Back || e.key == Key.Escape) {
-                    onCancel()
-                    return@onPreviewKeyEvent true
-                }
-                if (isTv) {
-                    val ch = hardwareKeyToManualChar(e.key, e.isShiftPressed)
-                    if (ch != null) {
-                        onError("")
-                        onValueChange(applyManualKey(value, ch))
-                        return@onPreviewKeyEvent true
-                    }
-                }
-                false
-            },
+            .focusRestorer(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("手动输入电脑地址", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
@@ -253,83 +201,26 @@ internal fun ManualCompanionPad(
             style = MaterialTheme.typography.bodySmall,
             color = TvColors.textDim,
         )
-        if (isTv) {
-            Text(
-                value.ifEmpty { "例如 ${prefixes.first()}88:54321（遥控器方向键或数字键输入）" },
-                style = MaterialTheme.typography.titleMedium,
-                color = if (value.isEmpty()) TvColors.textFaint else TvColors.text,
-                maxLines = 1,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(TvColors.ground, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(TvColors.ground, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = {
-                        onError("")
-                        onValueChange(it.take(MAX_MANUAL_ADDR_LEN))
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).focusRequester(firstFocus),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(color = TvColors.text),
-                    cursorBrush = SolidColor(accent),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    decorationBox = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (value.isEmpty()) {
-                                Text("例如 ${prefixes.first()}88:54321（也可只填 IP）", color = TvColors.textFaint, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            field()
-                        }
-                    },
-                )
-            }
-        }
+        SystemInputField(
+            value = value,
+            onValueChange = ::edit,
+            placeholder = "例如 ${prefixes.first()}88:54321",
+            modifier = Modifier.focusRequester(fieldFocus),
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Go,
+            onSubmit = ::submit,
+        )
         if (error.isNotEmpty()) {
             Text(error, color = TvColors.danger, style = MaterialTheme.typography.bodySmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("快捷填入", style = MaterialTheme.typography.labelMedium, color = TvColors.textDim)
-            prefixes.forEachIndexed { idx, prefix ->
-                PillButton(
-                    text = prefix,
-                    onClick = {
-                        onError("")
-                        onValueChange(prefix)
-                    },
-                    modifier = if (isTv && idx == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                )
-            }
-        }
-        MANUAL_KEY_ROWS.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { k ->
-                    PillButton(k, {
-                        onError("")
-                        onValueChange(applyManualKey(value, k))
-                    })
-                }
+            prefixes.forEach { prefix ->
+                PillButton(prefix, { edit(prefix) })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("⌫", {
-                onError("")
-                onValueChange(applyManualKey(value, "⌫"))
-            })
-            PillButton("清空", {
-                onError("")
-                onValueChange("")
-            })
+            PillButton("清空", { edit("") })
             PillButton("下一步：输入配对码", ::submit, selected = true)
             PillButton("取消", onCancel)
         }

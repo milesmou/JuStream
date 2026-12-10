@@ -2,24 +2,7 @@ package dev.margbug.mydouyin.tv.ui
 
 import java.nio.charset.Charset
 
-/**
- * Remote-friendly search input: a T9 key offers its letters and digit to pick from (#305), and a
- * Chinese title is matched by the pinyin initials of its characters (三体 → "st").
- */
-object T9 {
-    val KEYS = linkedMapOf(
-        "1" to "", "2" to "ABC", "3" to "DEF",
-        "4" to "GHI", "5" to "JKL", "6" to "MNO",
-        "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
-        "0" to "",
-    )
-
-    /** What a key's picker offers, its letters then its digit (2 → A B C 2); empty for 0 and 1, typed directly. */
-    fun options(key: String): List<String> {
-        val letters = KEYS[key].orEmpty()
-        return if (letters.isEmpty()) emptyList() else letters.map { it.toString() } + key
-    }
-
+internal object SearchInitials {
     /** GB2312 level-1 characters are ordered by pinyin; these are where each initial starts. */
     private val BOUNDS = intArrayOf(
         45217, 45253, 45761, 46318, 46826, 47010, 47297, 47614, 48119, 49062, 49324, 49896,
