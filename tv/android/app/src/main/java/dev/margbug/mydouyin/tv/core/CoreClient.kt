@@ -156,6 +156,9 @@ class CoreClient(
     // --- MyTV sources, disks, live ---
 
     suspend fun tvboxSources(): TvboxSources = get(v1("tvbox", "sources"))
+    suspend fun addSource(kind: String, name: String, url: String) {
+        post<Map<String, String>, Unit>(v1("tvbox", "sources"), mapOf("kind" to kind, "name" to name, "url" to url))
+    }
     suspend fun deleteSource(id: String, kind: String) {
         send<Unit>("DELETE", v1("tvbox", "sources", id).addQueryParameter("kind", kind))
     }

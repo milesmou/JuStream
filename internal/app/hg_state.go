@@ -1136,6 +1136,19 @@ func rankItemKey(it hg.RankItem) string {
 	return ""
 }
 
+func effectiveFilterSelections(genre string, selected map[string]string) map[string]string {
+	out := make(map[string]string, len(selected)+1)
+	for k, v := range selected {
+		if k != "" && strings.TrimSpace(v) != "" {
+			out[k] = strings.TrimSpace(v)
+		}
+	}
+	if g := strings.TrimSpace(genre); g != "" && out["genre"] == "" {
+		out["genre"] = g
+	}
+	return out
+}
+
 func (a *app) hgLoadFilterPanel(genre string) {
 	h := a.hg
 	if h == nil || h.svc == nil {
@@ -1145,6 +1158,9 @@ func (a *app) hgLoadFilterPanel(genre string) {
 	h.filterPanelLoading = true
 	h.filterPanelErr = hg.ErrorInfo{}
 	gen, svc := h.filterPanelGen, h.svc
+	// Fetch the initial filtered series page in parallel with the selector
+	// panel so opening the filter tab does not pay two sequential round trips.
+	a.hgLoadFilterResults(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), hgRequestTimeout)
 		rows, err := svc.ShortFilterPanel(ctx, genre)
@@ -1164,6 +1180,7 @@ func (a *app) hgLoadFilterPanel(genre string) {
 			if h.filterSelected == nil {
 				h.filterSelected = map[string]string{}
 			}
+			before := effectiveFilterSelections(h.filterGenre, h.filterSelected)
 			for _, row := range rows {
 				if _, exists := h.filterSelected[row.Key]; exists {
 					continue
@@ -1178,7 +1195,10 @@ func (a *app) hgLoadFilterPanel(genre string) {
 					}
 				}
 			}
-			a.hgLoadFilterResults(true)
+			after := effectiveFilterSelections(h.filterGenre, h.filterSelected)
+			if !maps.Equal(before, after) {
+				a.hgLoadFilterResults(true)
+			}
 		})
 	}()
 }

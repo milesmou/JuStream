@@ -63,11 +63,15 @@ fun SourcesPane(vm: AppViewModel) {
             is Load.Failed -> ErrorPane(vm, s.error, retry = vm::refreshSources)
             is Load.Ready -> LazyColumn(Modifier.fillMaxSize().focusRestorer(), verticalArrangement = Arrangement.spacedBy(18.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)) {
                 item {
+                    val hasBuiltin = s.value.subscriptions.any { it.url.equals(BUILTIN_CINEFLOW_URL, ignoreCase = true) }
                     Row(
                         modifier = if (isTv) Modifier else Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PillButton("用手机添加订阅 / 网盘 / 直播", vm::openPhoneRemote, selected = true, leading = "📱")
+                        if (!hasBuiltin) {
+                            PillButton("添加 CineFlow 内置源", vm::addBuiltinCineFlowSource)
+                        }
                         PillButton("从电脑同步", { vm.showPage(Page.COMPANION) })
                     }
                 }

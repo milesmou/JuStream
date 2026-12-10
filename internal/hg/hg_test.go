@@ -1451,3 +1451,198 @@ func TestGetSeriesBatchFiltersInvalidIDsAndMapsHeat(t *testing.T) {
 		t.Fatalf("all-invalid batch = (%+v, %v), want (nil, nil)", empty, err)
 	}
 }
+
+func TestRawHTTPTransportRequestsGzipAndDecodesNewReleaseCapture(t *testing.T) {
+	var sawEnc []string
+	rawPayload := `{"code":0,"data":{"subscribe_items":[{"is_online":true,"item_id":"0","subscribe_data":{"series_id":"7715039361833634999","title":"漫剧示例","content_type":1004}}]}}`
+	var gzBuf bytes.Buffer
+	zw := gzip.NewWriter(&gzBuf)
+	_, _ = zw.Write([]byte(rawPayload))
+	_ = zw.Close()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawEnc = append(sawEnc, r.Header.Get("Accept-Encoding"))
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = w.Write(gzBuf.Bytes())
+			return
+		}
+		_, _ = w.Write([]byte(rawPayload))
+	}))
+	defer srv.Close()
+
+	tr := newSDKTransport(true)
+
+	// Default request sends Accept-Encoding: gzip and captures content_type from gzipped body.
+	ctx, cap := withNewReleaseCTCapture(t.Context())
+	resp, err := tr.Do(ctx, &sdk.Request{
+		Method: http.MethodGet,
+		URL:    srv.URL + "/reading/user/subscribe/list/",
+	})
+	if err != nil {
+		t.Fatalf("Do(default) error = %v", err)
+	}
+	if resp.Headers["Content-Encoding"] != "gzip" {
+		t.Fatalf("Content-Encoding = %q, want gzip", resp.Headers["Content-Encoding"])
+	}
+	if cap.byID["7715039361833634999"] != ContentTypeMotionComic {
+		t.Fatalf("captured content_type = %d, want %d", cap.byID["7715039361833634999"], ContentTypeMotionComic)
+	}
+
+	// Explicit Accept-Encoding is preserved (e.g. remote signer's "identity").
+	if _, err := tr.Do(t.Context(), &sdk.Request{
+		Method:  http.MethodGet,
+		URL:     srv.URL + "/sign",
+		Headers: map[string]string{"Accept-Encoding": "identity"},
+	}); err != nil {
+		t.Fatalf("Do(identity) error = %v", err)
+	}
+	if !reflect.DeepEqual(sawEnc, []string{"gzip", "identity"}) {
+		t.Fatalf("Accept-Encoding headers = %v, want [gzip identity]", sawEnc)
+	}
+}
+
+func TestResilientProfileStoreCachesInMemory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hongguo-device.json")
+	store := newProfileStore(path).(*resilientProfileStore)
+
+	if _, err := store.Load(t.Context()); !errors.Is(err, sdk.ErrProfileNotFound) {
+		t.Fatalf("initial Load error = %v, want ErrProfileNotFound", err)
+	}
+
+	want := &sdk.DeviceProfile{
+		DeviceID:  "7100000000000001",
+		InstallID: "7200000000000001",
+		TTReq:     "ticket-1",
+		Device:    &model.Device{Brand: "Redmi"},
+	}
+	if err := store.Save(t.Context(), want); err != nil {
+		t.Fatalf("Save error = %v", err)
+	}
+
+	// Mutating the saved struct must not mutate the cache, and Load must
+	// serve from memory when the file on disk is unchanged.
+	want.DeviceID = "mutated"
+	want.Device.Brand = "Other"
+
+	got, err := store.Load(t.Context())
+	if err != nil {
+		t.Fatalf("cached Load error = %v", err)
+	}
+	if got.DeviceID != "7100000000000001" || got.Device == nil || got.Device.Brand != "Redmi" {
+		t.Fatalf("cached profile = %+v", got)
+	}
+
+	// Mutating the returned copy must not leak into subsequent reads.
+	got.DeviceID = "mutated-2"
+	got2, err := store.Load(t.Context())
+	if err != nil || got2.DeviceID != "7100000000000001" {
+		t.Fatalf("second cached Load = (%+v, %v)", got2, err)
+	}
+
+	// External replacement of the file on disk invalidates the cache.
+	if err := os.WriteFile(path+".new", []byte(`{"device_id_str":"7100000000000099","install_id_str":"7200000000000099"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".new", path); err != nil {
+		t.Fatal(err)
+	}
+	refreshed, err := store.Load(t.Context())
+	if err != nil || refreshed.DeviceID != "7100000000000099" {
+		t.Fatalf("refreshed Load = (%+v, %v), want 7100000000000099", refreshed, err)
+	}
+
+	if err := store.Reset(t.Context()); err != nil {
+		t.Fatalf("Reset error = %v", err)
+	}
+	if _, err := store.Load(t.Context()); !errors.Is(err, sdk.ErrProfileNotFound) {
+		t.Fatalf("Load after Reset error = %v, want ErrProfileNotFound", err)
+	}
+}
+
+func TestDiscoverLiveAndComicUseSingleShortFilterRequestAndFallback(t *testing.T) {
+	var (
+		landpageCalls atomic.Int32
+		tabCalls      atomic.Int32
+		failLandpage  atomic.Bool
+		seenBodies    = make(chan string, 8)
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "device_register"):
+			fmt.Fprint(w, `{"device_id":7100000000000001,"install_id":7200000000000001,"device_id_str":"7100000000000001","install_id_str":"7200000000000001"}`)
+		case r.URL.Path == "/reading/distribution/category/landpage/v1/":
+			landpageCalls.Add(1)
+			b, _ := io.ReadAll(r.Body)
+			seenBodies <- string(b)
+			if failLandpage.Load() {
+				http.Error(w, "boom", http.StatusBadGateway)
+				return
+			}
+			var req struct {
+				Offset int `json:"offset"`
+			}
+			_ = json.Unmarshal(b, &req)
+			if req.Offset == 0 {
+				fmt.Fprint(w, `{"code":0,"data":{"next_offset":18,"has_more":true,"session_id":"sess-1","video_data":[{"series_id":"7100000000000011","title":"第一页剧","cover":"https://img.test/1.jpg","episode_cnt":60}]}}`)
+			} else {
+				fmt.Fprint(w, `{"code":0,"data":{"next_offset":36,"has_more":false,"session_id":"sess-1","video_data":[{"series_id":"7100000000000022","title":"第二页剧","cover":"https://img.test/2.jpg","episode_cnt":40}]}}`)
+			}
+		case r.URL.Path == "/reading/bookapi/bookmall/tab/v":
+			tabCalls.Add(1)
+			fmt.Fprint(w, `{"code":0,"data":{"tab_item":[{"tab_type":36,"has_more":false,"cell_data":[{"video_data":[{"series_id":"7100000000000099","video_detail":{"series_title":"回退漫剧"}}]}]}]}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	sc, err := sdk.NewClient(sdk.Options{
+		Transport: newSDKTransport(true), ProfileStore: newProfileStore(""),
+		APIOrigin: srv.URL, RegisterOrigin: srv.URL, DistributionOrigin: srv.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Client{clientRuntime: clientRuntime{sdk: sc}}
+
+	// Page 1 of 漫剧 uses single landpage POST (not bookmall/tab/v).
+	p1, err := c.Discover(t.Context(), "漫剧", "")
+	if err != nil {
+		t.Fatalf("Discover(漫剧, page1) error = %v", err)
+	}
+	if len(p1.Items) != 1 || p1.Items[0].Title != "第一页剧" || !p1.HasMore || !strings.HasPrefix(p1.Cursor, discoverShortFilterCursorPrefix) {
+		t.Fatalf("p1 = %+v", p1)
+	}
+	if tabCalls.Load() != 0 || landpageCalls.Load() != 1 {
+		t.Fatalf("calls after p1: landpage=%d tab=%d, want 1/0", landpageCalls.Load(), tabCalls.Load())
+	}
+	if body := <-seenBodies; !strings.Contains(body, `"comic_series"`) {
+		t.Fatalf("p1 body = %s, want comic_series", body)
+	}
+
+	// Page 2 follows the sf: cursor through landpage.
+	p2, err := c.Discover(t.Context(), "漫剧", p1.Cursor)
+	if err != nil {
+		t.Fatalf("Discover(漫剧, page2) error = %v", err)
+	}
+	if len(p2.Items) != 1 || p2.Items[0].Title != "第二页剧" || p2.HasMore {
+		t.Fatalf("p2 = %+v", p2)
+	}
+	if tabCalls.Load() != 0 || landpageCalls.Load() != 2 {
+		t.Fatalf("calls after p2: landpage=%d tab=%d, want 2/0", landpageCalls.Load(), tabCalls.Load())
+	}
+	<-seenBodies
+
+	// Page 1 falls back to sdk.Discover if landpage fails.
+	failLandpage.Store(true)
+	fb, err := c.Discover(t.Context(), "漫剧", "")
+	if err != nil {
+		t.Fatalf("Discover(漫剧, fallback) error = %v", err)
+	}
+	if len(fb.Items) != 1 || fb.Items[0].Title != "回退漫剧" || tabCalls.Load() != 1 {
+		t.Fatalf("fallback = %+v, tabCalls=%d", fb, tabCalls.Load())
+	}
+}

@@ -3,6 +3,7 @@ package hg
 import (
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -233,23 +235,63 @@ func resolveProfilePaths(cfg Config) (localPath, remotePath string) {
 }
 
 type resilientProfileStore struct {
-	inner *filestore.Store
+	mu     sync.Mutex
+	path   string
+	inner  *filestore.Store
+	info   os.FileInfo
+	cached *sdk.DeviceProfile
 }
 
 func newProfileStore(path string) sdk.ProfileStore {
 	if path == "" {
 		return memstore.New()
 	}
-	return &resilientProfileStore{inner: filestore.New(path)}
+	return &resilientProfileStore{path: path, inner: filestore.New(path)}
+}
+
+func cloneDeviceProfile(p *sdk.DeviceProfile) *sdk.DeviceProfile {
+	if p == nil {
+		return nil
+	}
+	cp := *p
+	if p.Device != nil {
+		d := *p.Device
+		cp.Device = &d
+	}
+	return &cp
+}
+
+func (s *resilientProfileStore) cacheValidLocked(info os.FileInfo) bool {
+	return s.cached != nil && s.info != nil && info != nil &&
+		os.SameFile(info, s.info) &&
+		info.ModTime().Equal(s.info.ModTime()) &&
+		info.Size() == s.info.Size()
 }
 
 func (s *resilientProfileStore) Load(ctx context.Context) (*sdk.DeviceProfile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if info, statErr := os.Stat(s.path); statErr == nil && s.cacheValidLocked(info) {
+		return cloneDeviceProfile(s.cached), nil
+	}
 	p, err := s.inner.Load(ctx)
-	if err == nil || errors.Is(err, sdk.ErrProfileNotFound) || ctx.Err() != nil {
+	if err == nil {
+		s.cached = cloneDeviceProfile(p)
+		s.info, _ = os.Stat(s.path)
+		return cloneDeviceProfile(p), nil
+	}
+	if errors.Is(err, sdk.ErrProfileNotFound) {
+		s.cached = nil
+		s.info = nil
+		return nil, err
+	}
+	if ctx.Err() != nil {
 		return p, err
 	}
 	if isCorruptJSONError(err) {
 		if rerr := s.inner.Reset(ctx); rerr == nil {
+			s.cached = nil
+			s.info = nil
 			return nil, sdk.ErrProfileNotFound
 		}
 	}
@@ -257,11 +299,25 @@ func (s *resilientProfileStore) Load(ctx context.Context) (*sdk.DeviceProfile, e
 }
 
 func (s *resilientProfileStore) Save(ctx context.Context, p *sdk.DeviceProfile) error {
-	return s.inner.Save(ctx, p)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.inner.Save(ctx, p); err != nil {
+		return err
+	}
+	s.cached = cloneDeviceProfile(p)
+	s.info, _ = os.Stat(s.path)
+	return nil
 }
 
 func (s *resilientProfileStore) Reset(ctx context.Context) error {
-	return s.inner.Reset(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.inner.Reset(ctx); err != nil {
+		return err
+	}
+	s.cached = nil
+	s.info = nil
+	return nil
 }
 
 func isCorruptJSONError(err error) bool {
@@ -400,6 +456,12 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 	for k, v := range req.Headers {
 		hreq.Header.Set(k, v)
 	}
+	// The SDK transport disables Go's implicit compression so openhongguo can
+	// own gzip decoding, so ask for gzip explicitly unless the caller chose
+	// another encoding (e.g. remote signer's "identity").
+	if hreq.Header.Get("Accept-Encoding") == "" {
+		hreq.Header.Set("Accept-Encoding", "gzip")
+	}
 	resp, err := t.client.Do(hreq)
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
@@ -418,7 +480,7 @@ func (t *rawHTTPTransport) Do(ctx context.Context, req *sdk.Request) (*sdk.Respo
 		return nil, err
 	}
 	headers := make(map[string]string, len(resp.Header))
-	captureNewReleaseContentTypes(ctx, req.URL, body)
+	captureNewReleaseContentTypes(ctx, req.URL, maybeGunzip(resp.Header.Get("Content-Encoding"), body))
 	for k, values := range resp.Header {
 		if strings.EqualFold(k, "Set-Cookie") || strings.EqualFold(k, "Cookie") {
 			continue
@@ -451,7 +513,59 @@ func guestCookieAllowed(value string) bool {
 		strings.Contains(value, "ttreq=")
 }
 
+func maybeGunzip(encoding string, body []byte) []byte {
+	if !strings.EqualFold(strings.TrimSpace(encoding), "gzip") || len(body) == 0 {
+		return body
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		return body
+	}
+	defer zr.Close()
+	raw, err := io.ReadAll(io.LimitReader(zr, maxResponseBytes))
+	if err != nil {
+		return body
+	}
+	return raw
+}
+
+const discoverShortFilterCursorPrefix = "sf:"
+
+func discoverFilterGenre(channel string) string {
+	switch strings.TrimSpace(channel) {
+	case "真人剧":
+		return "short_play"
+	case "漫剧":
+		return "comic_series"
+	default:
+		return ""
+	}
+}
+
 func (c *Client) Discover(ctx context.Context, channel, cursor string) (Page[Series], error) {
+	if genre := discoverFilterGenre(channel); genre != "" {
+		if cursor == "" {
+			page, err := c.ShortFilter(ctx, genre, nil, "")
+			if err == nil && len(page.Items) > 0 {
+				if page.Cursor != "" {
+					page.Cursor = discoverShortFilterCursorPrefix + page.Cursor
+				}
+				return page, nil
+			}
+			if ctx.Err() != nil {
+				return Page[Series]{}, ctx.Err()
+			}
+		} else if rawCur, ok := strings.CutPrefix(cursor, discoverShortFilterCursorPrefix); ok {
+			page, err := c.ShortFilter(ctx, genre, nil, rawCur)
+			if err != nil {
+				return Page[Series]{}, err
+			}
+			if page.Cursor != "" {
+				page.Cursor = discoverShortFilterCursorPrefix + page.Cursor
+			}
+			return page, nil
+		}
+	}
 	page, err := c.sdkClient().Discover(ctx, sdk.DiscoverOptions{
 		Channel: channel,
 		Cursor:  cursor,

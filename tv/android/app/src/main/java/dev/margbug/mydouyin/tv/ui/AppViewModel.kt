@@ -272,6 +272,9 @@ internal fun phoneCanReach(remoteWebUrl: String): Boolean {
 /** Error code of MyTV calls made before any subscription is added (HTTP 409). */
 const val NEED_SOURCE = "need_source"
 
+internal const val BUILTIN_CINEFLOW_URL = "builtin://cineflow"
+internal const val BUILTIN_CINEFLOW_NAME = "CineFlow 内置源"
+
 /** [AppViewModel.restoreFocusKey] value asking the page's first card to take focus once it exists. */
 const val FOCUS_FIRST = "\u0000first"
 
@@ -1819,6 +1822,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { c.activateSource(id) }.onSuccess {
                 showToast("已切换片源")
+                refreshSources()
+                invalidateMode(Mode.TVBOX)
+                loadChannels(Mode.TVBOX)
+            }.onFailure(::showError)
+        }
+    }
+
+    fun addBuiltinCineFlowSource() {
+        val c = client ?: return
+        val existing = sources.valueOrNull?.subscriptions?.firstOrNull {
+            it.url.equals(BUILTIN_CINEFLOW_URL, ignoreCase = true)
+        }
+        if (existing != null) {
+            activateSource(existing.id)
+            return
+        }
+        viewModelScope.launch {
+            runCatching { c.addSource("sub", BUILTIN_CINEFLOW_NAME, BUILTIN_CINEFLOW_URL) }.onSuccess {
+                showToast("已添加并启用 CineFlow 内置源")
                 refreshSources()
                 invalidateMode(Mode.TVBOX)
                 loadChannels(Mode.TVBOX)

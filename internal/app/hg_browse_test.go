@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1242,5 +1243,58 @@ func TestHGHotSearchFailureWaitsForRetry(t *testing.T) {
 	pump()
 	if got := hotCalls(); got != 2 {
 		t.Fatalf("hot search calls after a retry = %d, want 2", got)
+	}
+}
+
+func TestHGLoadFilterPanelRunsResultsInParallel(t *testing.T) {
+	t.Parallel()
+	releasePanel := make(chan struct{})
+	filterStarted := make(chan struct{}, 2)
+	var filterCalls atomic.Int32
+
+	svc := &stubHGService{
+		filterPanelFn: func(context.Context, string) ([]hg.FilterRow, error) {
+			<-releasePanel
+			return []hg.FilterRow{
+				{Key: "genre", Name: "类型", Options: []hg.FilterOption{{Name: "全部类型", Value: "", Selected: true}, {Name: "漫剧", Value: "comic_series"}}},
+				{Key: "sort", Name: "排序", Options: []hg.FilterOption{{Name: "全部排序", Value: "", Selected: true}, {Name: "最热", Value: "hot"}}},
+			}, nil
+		},
+		filterFn: func(context.Context, string, map[string]string, string) (hg.Page[hg.Series], error) {
+			filterCalls.Add(1)
+			select {
+			case filterStarted <- struct{}{}:
+			default:
+			}
+			return hg.Page[hg.Series]{Items: []hg.Series{{ID: "s1", Title: "筛选短剧"}}}, nil
+		},
+	}
+
+	a, tt := newHGTestApp(t, svc)
+	a.switchMode(modeHongguo)
+	a.hgLoadFilterPanel("")
+
+	// ShortFilter must start immediately without waiting for ShortFilterPanel.
+	select {
+	case <-filterStarted:
+	case <-time.After(time.Second):
+		t.Fatal("ShortFilter waited for ShortFilterPanel instead of running in parallel")
+	}
+
+	close(releasePanel)
+	for range 20 {
+		select {
+		case fn := <-a.posted:
+			fn()
+		case <-time.After(10 * time.Millisecond):
+		}
+		tt.Frame()
+	}
+
+	if got := filterCalls.Load(); got != 1 {
+		t.Fatalf("ShortFilter calls = %d, want 1 when panel defaults are empty", got)
+	}
+	if len(a.hg.filterResult.items) != 1 || a.hg.filterResult.items[0].Title != "筛选短剧" {
+		t.Fatalf("filterResult items = %+v", a.hg.filterResult.items)
 	}
 }
