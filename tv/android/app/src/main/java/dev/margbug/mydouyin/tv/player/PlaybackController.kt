@@ -32,6 +32,7 @@ import dev.margbug.mydouyin.tv.core.DanmakuItem
 import dev.margbug.mydouyin.tv.core.DanmakuMode
 import dev.margbug.mydouyin.tv.core.DanmakuPage
 import dev.margbug.mydouyin.tv.core.MediaCard
+import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.ProgressReport
@@ -114,15 +115,36 @@ class PlaybackController(
     private val loadedSegments = HashSet<Int>()
     private var endedFired = false
     private var queuedNext: QueuedNext? = null
+    /** True while paused by the sleep timer, so [suspend] tears down instead of keeping audio alive. */
+    private var pausedForSleep = false
+    /** True while [MainActivity.onStop] left pure-audio Ximalaya playback running in the background. */
+    private var suspendedInBackground = false
+    private var audioServiceRunning = false
+    private var lastAudioNotifTitle = ""
+    private var lastAudioNotifSubtitle = ""
+    private var lastAudioNotifPlaying = false
+    /** Core session ID that has not yet been torn down with `DELETE /api/v1/play/{id}` (#468). */
+    private var activeCoreSessionId: String? = null
+
+    private val serviceBridge = object : AudioPlaybackService.ControlBridge {
+        override fun togglePlayPause() = this@PlaybackController.togglePlayPause()
+        override fun stopFromNotification() = this@PlaybackController.stopFromNotification()
+    }
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             if (!switching) isPlaying = playing
+            syncAudioService()
+        }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!switching && !playWhenReady) isPlaying = false
+            syncAudioService()
         }
         override fun onPlaybackStateChanged(state: Int) {
             if (switching) return
             buffering = state == Player.STATE_BUFFERING
             if (state == Player.STATE_ENDED) fireEnded()
+            syncAudioService()
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (switching) return
@@ -140,6 +162,7 @@ class PlaybackController(
         }
         override fun onPlayerError(e: PlaybackException) {
             if (!switching) error = "播放失败：${e.errorCodeName}"
+            syncAudioService()
         }
         override fun onVideoSizeChanged(size: VideoSize) {
             if (!switching && size.width > 0 && size.height > 0) {
@@ -153,14 +176,19 @@ class PlaybackController(
 
     /** Stops the current stream at once while the next video or episode is being resolved (#265). */
     fun prepareSwitch(targetCard: MediaCard? = null) {
+        val keepAudioService = audioServiceRunning &&
+            session?.source == Mode.XIMALAYA &&
+            (targetCard == null || targetCard.source == Mode.XIMALAYA)
         if (!switching) reportProgress()
         progressJob?.cancel()
         firstFrameJob?.cancel()
         firstFrameJob = null
         closeLive()
+        closeCoreSession()
         danmaku.clear()
         loadedSegments.clear()
         switching = true
+        pausedForSleep = false
         renderedFirstFrame = false
         buffering = true
         error = null
@@ -173,6 +201,7 @@ class PlaybackController(
             p.clearMediaItems()
         }
         isPlaying = false
+        if (!keepAudioService) stopAudioService()
     }
 
     /** Ends a pending switch when resolving the next stream fails, keeping the error visible on stage. */
@@ -181,6 +210,7 @@ class PlaybackController(
         switching = false
         buffering = false
         error = message
+        stopAudioService()
     }
 
     /** Starts [session]. [startAtSec] overrides the session's resume point (handoff, route/quality switch). */
@@ -192,10 +222,17 @@ class PlaybackController(
         loadOverlays(session)
         startProgressLoop()
         if (!renderedFirstFrame) startFirstFrameFallback(session.sessionId)
+        syncAudioService()
     }
 
     internal fun applyOpenedState(session: PlaySession, request: PlayRequest, startAtSec: Int? = null, origin: MediaCard? = null) {
         val previous = this.session
+        val previousCoreId = activeCoreSessionId
+        val nextCoreId = session.sessionId.takeIf { it.isNotBlank() }
+        activeCoreSessionId = nextCoreId
+        if (previousCoreId != null && previousCoreId != nextCoreId) {
+            closeCoreSession(previousCoreId)
+        }
         val keepRendered = !switching &&
             renderedFirstFrame &&
             previous != null &&
@@ -207,6 +244,7 @@ class PlaybackController(
         if (origin != null && origin.source == session.source && origin.id == session.id) this.origin = origin
         else if (this.origin?.id != session.id) this.origin = null
         switching = false
+        pausedForSleep = false
         renderedFirstFrame = keepRendered
         error = null
         endedFired = false
@@ -225,12 +263,17 @@ class PlaybackController(
         firstFrameJob?.cancel()
         firstFrameJob = null
         closeLive()
+        closeCoreSession()
+        stopAudioService()
+        AudioPlaybackService.detach(serviceBridge)
         player?.release()
         player = null
         session = null
         request = null
         origin = null
         switching = false
+        pausedForSleep = false
+        suspendedInBackground = false
         renderedFirstFrame = false
         firstFrameAnchorMs = 0L
         isPlaying = false
@@ -243,32 +286,71 @@ class PlaybackController(
         boosted = false
     }
 
-    /** Activity onStop: free the decoders, remember where we were. */
+    /** Pure-audio Ximalaya uses no hardware video decoder, so it stays alive across onStop (#463). */
+    internal fun shouldKeepAliveOnSuspend(): Boolean =
+        session?.source == Mode.XIMALAYA &&
+            player != null &&
+            error == null &&
+            !pausedForSleep
+
+    /** Activity onStop: free video decoders, or keep pure-audio Ximalaya running in the background. */
     fun suspend() {
-        val p = player ?: return
-        resumeAtMs = p.currentPosition
-        resumePlaying = p.playWhenReady
-        if (!switching) reportProgress()
+        val p = player
+        if (shouldKeepAliveOnSuspend()) {
+            suspendedInBackground = true
+            if (p != null) {
+                resumeAtMs = p.currentPosition
+                resumePlaying = p.playWhenReady
+                if (!switching) reportProgress()
+            }
+            syncAudioService()
+            return
+        }
+        suspendedInBackground = false
+        stopAudioService()
+        if (p != null) {
+            resumeAtMs = p.currentPosition
+            resumePlaying = p.playWhenReady
+            if (!switching) reportProgress()
+            p.release()
+            player = null
+            renderedFirstFrame = false
+        }
         progressJob?.cancel()
         firstFrameJob?.cancel()
         firstFrameJob = null
         closeLive()
-        p.release()
-        player = null
-        renderedFirstFrame = false
         queuedNext = null
+        closeCoreSession()
     }
 
-    /** Activity onStart: rebuild the player if a session was open. */
+    /**
+     * When [suspend] tore down the core's PlayScope on `onStop`, returning to the foreground needs
+     * a fresh `POST /api/v1/play` rather than re-preparing the closed session's stream URL.
+     */
+    internal fun reopenRequestAfterSuspend(): Pair<PlayRequest, Int?>? {
+        val s = session ?: return null
+        val r = request ?: return null
+        if (player != null || activeCoreSessionId != null) return null
+        val startAtSec = if (s.isLive) null else (resumeAtMs / 1000).toInt()
+        return r to startAtSec
+    }
+
+    /** Activity onStart: rebuild the player if a session was torn down, or keep background audio running. */
     fun resume() {
+        suspendedInBackground = false
         val s = session ?: return
-        if (player != null) return
+        if (player != null) {
+            syncAudioService()
+            return
+        }
         renderedFirstFrame = false
         firstFrameAnchorMs = resumeAtMs
         prepare(build(), s)
         if (s.danmaku.mode == DanmakuMode.LIVE) openLiveDanmaku(s)
         startProgressLoop()
         startFirstFrameFallback(s.sessionId)
+        syncAudioService()
     }
 
     internal fun onFirstFrameRendered() {
@@ -378,11 +460,25 @@ class PlaybackController(
         session = session?.copy(actions = actions)
     }
 
-    fun togglePlayPause() { player?.let { it.playWhenReady = !it.playWhenReady } }
-    fun playWhenReady(playing: Boolean) { player?.playWhenReady = playing }
+    fun togglePlayPause() {
+        val p = player ?: return
+        val next = !p.playWhenReady
+        if (next) pausedForSleep = false
+        p.playWhenReady = next
+        if (!next) isPlaying = false
+        syncAudioService()
+    }
+
+    fun playWhenReady(playing: Boolean) {
+        if (playing) pausedForSleep = false
+        player?.playWhenReady = playing
+        if (!playing) isPlaying = false
+        syncAudioService()
+    }
 
     /** Pauses playback for the sleep timer and prevents lifecycle resume from restarting audio. */
     fun pauseForSleep() {
+        pausedForSleep = true
         resumePlaying = false
         boosted = false
         player?.let {
@@ -390,13 +486,85 @@ class PlaybackController(
             it.playWhenReady = false
         }
         isPlaying = false
+        stopAudioService()
     }
 
     /** Resumes playback if a stream was paused mid-play by the sleep timer (not after episode end). */
     fun resumeFromSleep() {
         if (session == null || endedFired) return
+        pausedForSleep = false
         resumePlaying = true
         player?.playWhenReady = true
+        syncAudioService()
+    }
+
+    /** Handles the Stop button in [AudioPlaybackService]'s notification. */
+    internal fun stopFromNotification() {
+        val p = player
+        resumePlaying = false
+        boosted = false
+        isPlaying = false
+        buffering = false
+        if (p != null) {
+            resumeAtMs = p.currentPosition
+            if (!switching) reportProgress()
+            p.playWhenReady = false
+            if (suspendedInBackground) {
+                p.release()
+                player = null
+                renderedFirstFrame = false
+                progressJob?.cancel()
+                firstFrameJob?.cancel()
+                firstFrameJob = null
+                closeLive()
+                closeCoreSession()
+            }
+        }
+        stopAudioService()
+    }
+
+    internal fun shouldRunAudioService(): Boolean {
+        val s = session ?: return false
+        if (s.source != Mode.XIMALAYA || error != null || pausedForSleep) return false
+        if (switching) return audioServiceRunning
+        val p = player ?: return false
+        if (endedFired) return false
+        return isPlaying || (p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE)
+    }
+
+    private fun syncAudioService() {
+        val s = session
+        if (s == null || !shouldRunAudioService()) {
+            stopAudioService()
+            return
+        }
+        if (switching && audioServiceRunning) return
+        val title = s.title.ifBlank { origin?.title.orEmpty() }.ifBlank { "喜马拉雅" }
+        val subtitle = s.subtitle.ifBlank { s.author }.ifBlank { origin?.author.orEmpty() }.ifBlank { "正在后台播放" }
+        val playing = isPlaying || (player?.playWhenReady == true && !switching)
+        if (audioServiceRunning &&
+            title == lastAudioNotifTitle &&
+            subtitle == lastAudioNotifSubtitle &&
+            playing == lastAudioNotifPlaying
+        ) {
+            return
+        }
+        AudioPlaybackService.attach(serviceBridge)
+        if (AudioPlaybackService.startOrUpdate(context, title, subtitle, playing)) {
+            audioServiceRunning = true
+            lastAudioNotifTitle = title
+            lastAudioNotifSubtitle = subtitle
+            lastAudioNotifPlaying = playing
+        }
+    }
+
+    private fun stopAudioService() {
+        if (!audioServiceRunning) return
+        audioServiceRunning = false
+        lastAudioNotifTitle = ""
+        lastAudioNotifSubtitle = ""
+        lastAudioNotifPlaying = false
+        AudioPlaybackService.stop(context)
     }
 
     fun seekBy(seconds: Int) {
@@ -458,6 +626,7 @@ class PlaybackController(
     }
 
     private fun prepare(p: ExoPlayer, s: PlaySession) {
+        p.setWakeMode(if (s.source == Mode.XIMALAYA) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
         if (s.isLive) p.setMediaSource(mediaSource(s)) else p.setMediaSource(mediaSource(s), resumeAtMs)
         p.setPlaybackSpeed(rate)
         p.playWhenReady = resumePlaying
@@ -545,6 +714,15 @@ class PlaybackController(
         liveSocket = null
     }
 
+    private fun closeCoreSession(sessionId: String? = activeCoreSessionId) {
+        val id = sessionId?.takeIf { it.isNotBlank() } ?: return
+        if (id == activeCoreSessionId) activeCoreSessionId = null
+        val c = client() ?: return
+        scope.launch {
+            runCatching { c.closePlay(id) }.onFailure { Log.w("Playback", "closePlay($id) failed: ${it.message}") }
+        }
+    }
+
     private fun startFirstFrameFallback(sessionId: String) {
         firstFrameJob?.cancel()
         firstFrameJob = scope.launch {
@@ -583,6 +761,7 @@ class PlaybackController(
         endedFired = true
         reportProgress(finished = true)
         onEnded()
+        syncAudioService()
     }
 
     private fun reportProgress(

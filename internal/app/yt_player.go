@@ -1625,6 +1625,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 			a.ytControlsBar(c, yp, at, dur, alpha)
 		}
 		yp.hud.overlayHovered = a.ytStagePopovers(c, yp)
+		a.boostBadge(c)
 		a.stageIndicator(c)
 	})
 }

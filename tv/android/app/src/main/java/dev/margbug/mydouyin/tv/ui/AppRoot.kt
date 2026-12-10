@@ -1,5 +1,6 @@
 package dev.margbug.mydouyin.tv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,6 +42,11 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
@@ -51,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.margbug.mydouyin.tv.core.ChannelKind
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.ToastLevel
@@ -143,24 +150,27 @@ private fun ReadyRoot(vm: AppViewModel, onExit: () -> Unit) {
             withFrameNanos { }
             when (effect) {
                 Effect.FocusRail -> runCatching { railFocus.requestFocus() }
-                // A feed still loading takes focus itself through FOCUS_FIRST; other panes take it here.
-                Effect.FocusContent -> if (vm.page != Page.FEED) {
-                    if (runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) vm.restoreFocusKey = null
+                Effect.FocusContent -> {
+                    val keepSpecific = vm.restoreFocusKey != null && vm.restoreFocusKey != FOCUS_FIRST
+                    if (!keepSpecific && runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) {
+                        vm.restoreFocusKey = null
+                    }
                 }
                 else -> Unit
             }
         }
     }
 
+    val webLoginOpen = vm.webLogin != null
     val browseVisible = base is RemoteState.Browse || base is RemoteState.ModePicker
     if (browseVisible) {
         holder.SaveableStateProvider("browse") {
-            BrowseLayout(vm, railFocus, contentFocus, blocked = remote !is RemoteState.Browse || sleepExpired)
+            BrowseLayout(vm, railFocus, contentFocus, blocked = remote !is RemoteState.Browse || sleepExpired || webLoginOpen)
         }
     }
     if (remote is RemoteState.ModePicker) ModePickerOverlay(vm)
-    if (base == RemoteState.DetailSheet) holder.SaveableStateProvider("detail") { DetailScreen(vm, blocked = remote is RemoteState.Modal || sleepExpired) }
-    if (base == RemoteState.CreatorSheet) holder.SaveableStateProvider("creator") { CreatorScreen(vm, blocked = remote is RemoteState.Modal || sleepExpired) }
+    if (base == RemoteState.DetailSheet) holder.SaveableStateProvider("detail") { DetailScreen(vm, blocked = remote is RemoteState.Modal || sleepExpired || webLoginOpen) }
+    if (base == RemoteState.CreatorSheet) holder.SaveableStateProvider("creator") { CreatorScreen(vm, blocked = remote is RemoteState.Modal || sleepExpired || webLoginOpen) }
     if (base is RemoteState.LongPlayer) LongPlayerScreen(vm, base)
     if (base is RemoteState.ShortFeed) ShortFeedScreen(vm, base)
     if (base is RemoteState.Reader) ReaderScreen(vm, base)
@@ -170,6 +180,7 @@ private fun ReadyRoot(vm: AppViewModel, onExit: () -> Unit) {
             ModalKind.LOGIN -> LoginModal(vm)
             ModalKind.LOGOUT -> AccountModal(vm)
             ModalKind.SLEEP_TIMER -> SleepTimerModal(vm)
+            ModalKind.CONTEXT_MENU -> ContextMenuModal(vm, remote.returnTo)
         }
     }
     WebLoginDialog(vm)
@@ -195,7 +206,35 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
         }
         return
     }
-    Box(browseModifier) {
+    val contentLoadKey: Any? = when (vm.page) {
+        Page.FEED -> when (val tab = vm.currentChannel()) {
+            null -> vm.channels
+            else -> when (tab.kind) {
+                ChannelKind.SOURCES -> vm.sources
+                ChannelKind.DISK -> vm.disk?.entries ?: vm.sources
+                ChannelKind.LIVE -> if (vm.mode == Mode.TVBOX) vm.liveGroups else vm.feeds[vm.feedKey(vm.mode, tab.id)]?.load
+                else -> vm.feeds[vm.feedKey(vm.mode, tab.id)]?.load
+            }
+        }
+        Page.HISTORY -> vm.history
+        else -> vm.page
+    }
+    LaunchedEffect(vm.page, vm.mode, vm.channelId, contentLoadKey, vm.restoreFocusKey, blocked) {
+        if (!blocked && vm.restoreFocusKey == FOCUS_FIRST) {
+            withFrameNanos { }
+            if (runCatching { contentFocus.requestFocus() }.getOrDefault(false) && vm.restoreFocusKey == FOCUS_FIRST) {
+                vm.restoreFocusKey = null
+            }
+        }
+    }
+    Box(
+        browseModifier
+            .focusProperties {
+                // While a modal or the mode picker is up, D-pad focus cannot wander into the page beneath.
+                onEnter = { if (blocked) cancelFocusChange() }
+            }
+            .focusGroup(),
+    ) {
         if (vm.page == Page.FEED && !vm.modeInfo().isVertical) HeroBackdrop(vm)
         Box(
             Modifier
@@ -203,7 +242,8 @@ private fun BrowseLayout(vm: AppViewModel, railFocus: FocusRequester, contentFoc
                 .padding(start = TvDims.overscanH + TvDims.railWidth + TvDims.gap, end = TvDims.overscanH, top = TvDims.overscanV)
                 .focusRequester(contentFocus)
                 .focusRestorer()
-                .onFocusChanged { if (it.hasFocus) vm.intent(UiIntent.FocusedContent) },
+                .onFocusChanged { if (it.hasFocus) vm.intent(UiIntent.FocusedContent) }
+                .focusGroup(),
         ) {
             ContentPane(vm)
         }
@@ -408,13 +448,42 @@ private fun ModePickerOverlay(vm: AppViewModel) {
 }
 
 @Composable
-private fun OverlayFrame(color: Color, onClose: () -> Unit, content: @Composable () -> Unit) {
+internal fun OverlayFrame(
+    color: Color,
+    onClose: () -> Unit,
+    alignment: Alignment = Alignment.Center,
+    dismissOnBackdropClick: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val isTv = LocalIsTv.current
-    Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(color)
+            .onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && (e.key == Key.Back || e.key == Key.Escape)) {
+                    onClose()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusProperties {
+                // Keep D-pad traversal trapped inside the modal so focus never leaks to nodes beneath.
+                onExit = { cancelFocusChange() }
+            }
+            .focusGroup(),
+        contentAlignment = alignment,
+    ) {
         val backdrop = Modifier.matchParentSize()
-        if (isTv) Box(backdrop.tvPointerClick(onClick = onClose))
-        else Box(backdrop.pointerInput(onClose) { detectTapGestures { onClose() } })
-        Box(if (isTv) Modifier else Modifier.safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+        if (dismissOnBackdropClick) {
+            if (isTv) Box(backdrop.tvPointerClick(onClick = onClose))
+            else Box(backdrop.pointerInput(onClose) { detectTapGestures { onClose() } })
+        } else {
+            Box(backdrop.pointerInput(Unit) { detectTapGestures {} })
+        }
+        Box(if (isTv) Modifier else Modifier.safeDrawingPadding().padding(16.dp), contentAlignment = alignment) {
             content()
         }
     }
@@ -439,8 +508,10 @@ private fun ModalFrame(title: String, onClose: () -> Unit, content: @Composable 
         }
     }
     if (isTv) LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { close.requestFocus() }
+        repeat(3) {
+            withFrameNanos { }
+            if (runCatching { close.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
     }
 }
 
@@ -456,6 +527,7 @@ private fun AccountModal(vm: AppViewModel) {
 
 @Composable
 private fun PhoneRemoteModal(vm: AppViewModel) {
+    val isTv = LocalIsTv.current
     val loginMode = vm.phoneRemoteLoginMode
     val loginLabel = loginMode?.let { vm.modeInfo(it).label }
     val title = if (loginLabel != null) "登录 $loginLabel" else "手机扫码助手"
@@ -498,6 +570,7 @@ private fun PhoneRemoteModal(vm: AppViewModel) {
                 PillButton("去桌面伴侣同步", {
                     vm.closeModal()
                     vm.showPage(Page.COMPANION)
+                    if (isTv) vm.intent(UiIntent.EnterContent)
                 }, selected = true)
                 if (WebLoginSite.forMode(loginMode) != null) {
                     PillButton("网页登录", {

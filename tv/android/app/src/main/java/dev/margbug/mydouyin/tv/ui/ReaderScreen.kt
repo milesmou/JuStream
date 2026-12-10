@@ -188,14 +188,11 @@ private fun ReaderMenu(vm: AppViewModel, ch: ReadChapter?) {
             runCatching { first.requestFocus() }
         }
     }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.CenterEnd) {
-        val backdrop = Modifier.matchParentSize()
-        if (isTv) Box(backdrop.tvPointerClick(onClick = close))
-        else Box(backdrop.pointerInput(vm) { detectTapGestures { close() } })
+    OverlayFrame(Color(0x99000000), close, alignment = Alignment.CenterEnd) {
         Column(
             Modifier.fillMaxHeight().width(300.dp).background(TvColors.surface)
                 .pointerInput(Unit) { detectTapGestures {} }
-                .then(if (isTv) Modifier else Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()))
+                .then(if (isTv) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -222,6 +219,7 @@ private fun ReaderMenu(vm: AppViewModel, ch: ReadChapter?) {
                 }
             }
             PillButton("目录", { vm.readerContents() })
+            PillButton("切换平台", vm::openModePickerFromContextMenu)
             PillButton("退出阅读", { vm.intent(UiIntent.CloseReader) })
         }
     }

@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.2-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.3-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.2`（commit [`f3d6b43`](https://github.com/margbug01/MyDouyin/commit/f3d6b43ede1db15d14290fffa227424e0e6d1886)，2026-12-10，选择性合入）
+- **对齐基线版本**：`v0.3.3`（commit [`0fb4089`](https://github.com/margbug01/MyDouyin/commit/0fb40898368995aeda04b56a13ce802f36c3ac89)，2026-12-10，选择性合入）
 
-- **最近同步**：合入上游 [v0.3.2](https://github.com/margbug01/MyDouyin/tree/v0.3.2) 的 B 站多 CDN 并行 DASH 加速与收藏夹批量管理、抖音点击章节列表/视频缩放与铺满/可定制侧栏（含我的喜欢与我的收藏，保留本地移除引力场与下载简写）/TV 端搜索分页与作者主页、红果播完尾集自动连播下一季、Android TV 睡眠定时器/缓存与前景内存回收及内联 `TvIcons` 瘦身、Android 6/8 更新安装器兜底加固、番茄书架失效章节恢复与云进度提取加固、隐身模式隐藏窗口自动暂停、网盘登录 WebView 销毁与空闲内存回收、副窗口布局与品牌菜单精简、Windows 兼容软件渲染与 HDR/叠加层诊断、Windows ARM64 `MFTEnumEx` ABI 修复及懂片帝插件极速起播/全量弹幕时间线/插件更新提示。保留 JuStream 品牌/图标/发布版本号、本仓库更新检测源、已下线频道取舍、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏与独立卡片模式切换布局，上游 `CHANGELOG.md`、`mygo.json` 版本变更与品牌图标变更不合入。
+- **最近同步**：合入上游 [v0.3.3](https://github.com/margbug01/MyDouyin/tree/v0.3.3) 的广播电台直播音频插件与官方电台种子、喜马拉雅 Android/桌面后台播放与 v3 榜单修复、番茄小说阅读前评分展示、TVBox 直播源与订阅自定义 User-Agent、Android TV 单平台搜索/右键或 MENU 上下文菜单/弹窗焦点锁定/小米电视更新放行/WebView 第三方 Cookie/退出关闭播放会话、抖音 TV 扫码多阶段降级与直播状态提示及登录搜索/通知已读水位修复、桌面端内置更新日志查看器与媒体库下载侧边文件（封面/弹幕/字幕）、2× 长按加速徽章与 seek 后重建弹幕，以及直播 FLV 关闭断流与响度归一化降音量修复。保留 JuStream 品牌/图标/发布版本号、本地 README 与 CHANGELOG、红果 60% 预加载无缝播放与快速线路记忆、桌面播放页隐藏左侧栏与居中画面、Windows 窄栏与无左边缘浮窗及 Android TV 窄栏/CineFlow 内置源按钮/独立卡片模式切换布局，上游 `README*.md`、`guides/`、`CHANGELOG.md` 与 `mygo.json` 版本变更不合入。
 
 ## 本仓库改动记录
 

@@ -79,10 +79,13 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
         focusManager.clearFocus()
         vm.intent(UiIntent.FocusedContent)
     }
+    fun enterContent() {
+        if (isTv) vm.intent(UiIntent.EnterContent) else vm.intent(UiIntent.FocusedContent)
+    }
 
     fun openPage(page: Page) {
         vm.showPage(page)
-        if (!isTv) vm.intent(UiIntent.FocusedContent)
+        enterContent()
     }
 
     Column(
@@ -95,15 +98,18 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
     ) {
         RailItem(
             "搜索", TvIcons.Search, selected = vm.page == Page.SEARCH,
+            onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.SEARCH) },
             afterPointerClick = ::leaveRailAfterPointerClick,
-        ) { openPage(Page.SEARCH) }
+        ) { vm.openGlobalSearch(); enterContent() }
         RailItem(
             "续看", TvIcons.History, selected = vm.page == Page.HISTORY,
+            onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.HISTORY) },
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.HISTORY) }
         RailItem(
             "模式", TvIcons.ViewModule,
             description = "${vm.modeInfo().label} · 切换模式",
+            onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.MODE) },
         ) { vm.intent(UiIntent.OpenModePicker) }
 
         Box(Modifier.padding(vertical = 4.dp, horizontal = 10.dp).fillMaxWidth().height(1.dp).background(Color(0x22FFFFFF)))
@@ -112,16 +118,18 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
                 RailItem(
                     label = tab.title,
                     selected = vm.page == Page.FEED && vm.channelId == tab.id,
+                    onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.CHANNEL) },
                     afterPointerClick = ::leaveRailAfterPointerClick,
                 ) {
                     vm.selectChannel(tab)
-                    if (!isTv) vm.intent(UiIntent.FocusedContent)
+                    enterContent()
                 }
             }
         }
         RailItem(
             "设置", TvIcons.Settings,
             selected = vm.page == Page.SETTINGS || vm.page == Page.COMPANION,
+            onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.SETTINGS) },
             afterPointerClick = ::leaveRailAfterPointerClick,
         ) { openPage(Page.SETTINGS) }
     }
@@ -133,12 +141,14 @@ private fun RailItem(
     icon: ImageVector? = null,
     selected: Boolean = false,
     description: String? = null,
+    onFocus: ((Boolean) -> Unit)? = null,
     afterPointerClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val accent = LocalAccent.current
     TvSurface(
         onClick = onClick,
+        onFocus = onFocus,
         onPointerClick = afterPointerClick?.let { afterClick ->
             {
                 onClick()
