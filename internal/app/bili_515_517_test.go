@@ -167,7 +167,13 @@ func TestBiliImmersiveTopBarAlignsWithClassic(t *testing.T) {
 // black bar in immersive mode and from the window's very top edge in 网页全屏.
 func TestBiliDanmakuOverBarsTopEdge(t *testing.T) {
 	t.Parallel()
-	a, tt := newBiliPlayingApp(t, &stubBiliService{})
+	svc := &stubBiliService{
+		danmakuFn: func(context.Context, int64, time.Duration) ([]bili.Danmaku, error) {
+			return []bili.Danmaku{{At: 9500 * time.Millisecond, Text: "最顶上弹幕测试最顶上弹幕测试", Color: 0xFFFFFF}}, nil
+		},
+	}
+	a, tt := newBiliPlayingApp(t, svc)
+	a.now = tt.Now // Keep danmaku's frame timing on the same clock as the renderer.
 	open := a.openBiliStream
 	a.openBiliStream = func(ctx context.Context, u string, o media.StreamOptions, f bool) (players, error) {
 		p, err := open(ctx, u, o, f)
@@ -176,7 +182,10 @@ func TestBiliDanmakuOverBarsTopEdge(t *testing.T) {
 	}
 	bp := a.bili.player
 	a.biliLoadStream(bp, bp.currentCID(), 0)
-	waitUntil(t, a, tt, "landscape stream ready", func() bool { _, ok := bp.pl.vp.(landscapePlayer); return ok })
+	waitUntil(t, a, tt, "landscape stream and danmaku loaded", func() bool {
+		_, ok := bp.pl.vp.(landscapePlayer)
+		return ok && bp.dmLoaded
+	})
 
 	a.biliWatchLayout = "immersive"
 	bp.drawerOpen = false
@@ -188,8 +197,7 @@ func TestBiliDanmakuOverBarsTopEdge(t *testing.T) {
 	fp.mu.Lock()
 	fp.pos, fp.playing = 10*time.Second, true
 	fp.mu.Unlock()
-	bp.paused, bp.dmLoading, bp.dmLoaded = false, false, true
-	bp.danmaku = []bili.Danmaku{{At: 9500 * time.Millisecond, Text: "最顶上弹幕测试最顶上弹幕测试", Color: 0xFFFFFF}}
+	bp.paused = false
 
 	// In immersive mode, dmOverBars lets danmaku enter the top black bar right below topBarHeight.
 	a.dmOverBars = true
