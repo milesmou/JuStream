@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import dev.margbug.mydouyin.tv.core.CoreRuntime
@@ -14,6 +15,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -154,6 +156,11 @@ class AppUpdateRobolectricTest {
     @Test
     @Config(sdk = [23, 26])
     fun receiverFallsBackToActionViewWhenConfirmActivityBlockedOnTvRom() {
+        assumeFalse(
+            "AndroidX FileProvider does not support Windows host paths",
+            Build.VERSION.SDK_INT >= 24 &&
+                System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true),
+        )
         val base = RuntimeEnvironment.getApplication()
         val updateDir = File(base.cacheDir, "core/update/1").apply { mkdirs() }
         val apk = File(updateDir, "mydouyin-tv-0.3.1-armeabi-v7a.apk").apply {

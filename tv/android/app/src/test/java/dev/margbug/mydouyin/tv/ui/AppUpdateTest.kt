@@ -81,29 +81,36 @@ class AppUpdateTest {
             val cacheDir = File(dataDir, "cache").apply { mkdirs() }
             val genDir = File(cacheDir, "core/update/1").apply { mkdirs() }
             val apk = File(genDir, "mydouyin.apk").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val supportsPosix = root.toPath().fileSystem.supportedFileAttributeViews().contains("posix")
 
-            val ownerOnlyDir = setOf(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-                PosixFilePermission.OWNER_EXECUTE,
-            )
-            val ownerOnlyFile = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
-            listOf(dataDir, cacheDir, File(cacheDir, "core"), File(cacheDir, "core/update"), genDir).forEach {
-                Files.setPosixFilePermissions(it.toPath(), ownerOnlyDir)
+            if (supportsPosix) {
+                val ownerOnlyDir = setOf(
+                    PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE,
+                    PosixFilePermission.OWNER_EXECUTE,
+                )
+                val ownerOnlyFile = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+                listOf(dataDir, cacheDir, File(cacheDir, "core"), File(cacheDir, "core/update"), genDir).forEach {
+                    Files.setPosixFilePermissions(it.toPath(), ownerOnlyDir)
+                }
+                Files.setPosixFilePermissions(apk.toPath(), ownerOnlyFile)
             }
-            Files.setPosixFilePermissions(apk.toPath(), ownerOnlyFile)
 
             readableByOthers(cacheDir, apk)
 
-            assertTrue(
-                "APK must be world-readable",
-                PosixFilePermission.OTHERS_READ in Files.getPosixFilePermissions(apk.toPath()),
-            )
-            listOf(dataDir, cacheDir, File(cacheDir, "core"), File(cacheDir, "core/update"), genDir).forEach { dir ->
+            if (supportsPosix) {
                 assertTrue(
-                    "Directory ${dir.name} must be world-executable for API < 24 installer",
-                    PosixFilePermission.OTHERS_EXECUTE in Files.getPosixFilePermissions(dir.toPath()),
+                    "APK must be world-readable",
+                    PosixFilePermission.OTHERS_READ in Files.getPosixFilePermissions(apk.toPath()),
                 )
+                listOf(dataDir, cacheDir, File(cacheDir, "core"), File(cacheDir, "core/update"), genDir).forEach { dir ->
+                    assertTrue(
+                        "Directory ${dir.name} must be world-executable for API < 24 installer",
+                        PosixFilePermission.OTHERS_EXECUTE in Files.getPosixFilePermissions(dir.toPath()),
+                    )
+                }
+            } else {
+                assertTrue("APK must remain readable", Files.isReadable(apk.toPath()))
             }
         } finally {
             root.deleteRecursively()
