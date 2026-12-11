@@ -1555,6 +1555,43 @@ func TestPluginPlayerForwardsMediaClientAndAutoFailsOverOnBrokenCDN(t *testing.T
 	}
 }
 
+func TestDongpianLineOptionsMergeByAddressAndNumberSameNames(t *testing.T) {
+	t.Parallel()
+	lines := []plugin.LineOption{
+		{ID: "sina-a", ProviderID: "xinlang", Label: "新浪资源", URL: "https://cdn.example.com/a.m3u8"},
+		{ID: "sina-b", ProviderID: "xinlang", Label: "新浪资源", URL: "https://cdn.example.com/b.m3u8"},
+		{ID: "hongniu", ProviderID: "hongniu", Label: "红牛资源", URL: "https://cdn.example.com/c.m3u8"},
+		{ID: "subo-b", ProviderID: "subo", Label: "速播资源", URL: "https://cdn.example.com/b.m3u8"},
+		{ID: "subo-a", ProviderID: "subo", Label: "速播资源", URL: "https://cdn.example.com/a.m3u8"},
+	}
+	p := &pluginApp{id: "dongpian"}
+	pl := &pluginPlayer{stream: plugin.ResolvedStream{
+		StreamURL: lines[3].URL, ProviderID: "subo", Label: "速播资源",
+	}}
+	pl.setLines(p, lines)
+	pl.syncActiveLine("")
+
+	options := (&app{}).pluginSideLines(p, pl)()
+	if len(options) != 3 {
+		t.Fatalf("options = %d, want 3 distinct addresses", len(options))
+	}
+	for i, want := range []string{"新浪资源1", "新浪资源2", "红牛资源"} {
+		if options[i].label != want || options[i].on != (i == 1) {
+			t.Errorf("option %d = %q, selected %t; want %q, selected %t", i, options[i].label, options[i].on, want, i == 1)
+		}
+	}
+	if got := pl.activeLineLabel(); got != "新浪资源2" {
+		t.Errorf("toolbar label = %q, want 新浪资源2", got)
+	}
+	pl.stream.StreamURL = lines[0].URL
+	pl.stream.ProviderID = lines[0].ProviderID
+	pl.stream.Label = lines[0].Label
+	pl.syncActiveLine("")
+	if !pluginIsLineActive(pl, lines[0]) || pluginIsLineActive(pl, lines[1]) {
+		t.Error("only the current address should be selected when two lines share a provider and name")
+	}
+}
+
 func TestPluginLineActiveDisambiguationAndDirectSwitchDanmaku(t *testing.T) {
 	t.Parallel()
 	pl := &pluginPlayer{

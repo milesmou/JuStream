@@ -93,6 +93,8 @@ type pluginPlayer struct {
 	stream           plugin.ResolvedStream
 	lines            []plugin.LineOption
 	linesExpanded    bool
+	lineDisplayNames map[plugin.LineOption]string
+	activeLineKey    string
 	switchingLineKey string
 	resolvedLines    map[string]cachedPluginLine
 	failedLines      map[string]bool
@@ -292,6 +294,49 @@ func (p *pluginApp) enrichLines(lines []plugin.LineOption) []plugin.LineOption {
 	return out
 }
 
+func (pl *pluginPlayer) setLines(p *pluginApp, lines []plugin.LineOption) {
+	lines = p.enrichLines(lines)
+	if len(lines) == 0 {
+		return
+	}
+	pl.lines = lines
+	if p.id != "dongpian" {
+		return
+	}
+
+	// Keep the first option in provider preference order for each address.
+	pl.lines = make([]plugin.LineOption, 0, len(lines))
+	seenURLs := make(map[string]bool, len(lines))
+	counts := make(map[string]int)
+	for _, line := range lines {
+		if url := strings.TrimSpace(line.URL); url != "" {
+			if seenURLs[url] {
+				continue
+			}
+			seenURLs[url] = true
+		}
+		pl.lines = append(pl.lines, line)
+		counts[pluginLineOptionLabel(line)]++
+	}
+
+	pl.lineDisplayNames = make(map[plugin.LineOption]string)
+	ordinals := make(map[string]int)
+	for _, line := range pl.lines {
+		label := pluginLineOptionLabel(line)
+		if counts[label] > 1 {
+			ordinals[label]++
+			pl.lineDisplayNames[line] = label + strconv.Itoa(ordinals[label])
+		}
+	}
+}
+
+func (pl *pluginPlayer) lineLabel(line plugin.LineOption) string {
+	if label := pl.lineDisplayNames[line]; label != "" {
+		return label
+	}
+	return pluginLineOptionLabel(line)
+}
+
 func (pl *pluginPlayer) currentEpisode() (plugin.EpisodeItem, bool) {
 	if pl == nil || pl.epIdx < 0 || pl.epIdx >= len(pl.episodes) {
 		return plugin.EpisodeItem{}, false
@@ -361,10 +406,10 @@ func (pl *pluginPlayer) activeLineLabel() string {
 	if pl == nil {
 		return "线路"
 	}
-	if pl.switchingLineKey != "" {
+	if key := pluginFirstNonEmpty(pl.switchingLineKey, pl.activeLineKey); key != "" {
 		for _, l := range pl.lines {
-			if pluginLineKey(l) == pl.switchingLineKey {
-				return pluginLineOptionLabel(l)
+			if pluginLineKey(l) == key {
+				return pl.lineLabel(l)
 			}
 		}
 	}
@@ -373,11 +418,11 @@ func (pl *pluginPlayer) activeLineLabel() string {
 	}
 	for _, l := range pl.lines {
 		if pluginIsLineActive(pl, l) {
-			return pluginLineOptionLabel(l)
+			return pl.lineLabel(l)
 		}
 	}
 	if len(pl.lines) > 0 {
-		return pluginLineOptionLabel(pl.lines[0])
+		return pl.lineLabel(pl.lines[0])
 	}
 	if p := strings.TrimSpace(pl.stream.ProviderID); p != "" {
 		return p
@@ -390,6 +435,7 @@ func (pl *pluginPlayer) resetEpisodeLinesState() {
 		return
 	}
 	pl.switchingLineKey = ""
+	pl.activeLineKey = ""
 	pl.resolvedLines = nil
 	pl.failedLines = nil
 }
@@ -721,11 +767,44 @@ func pluginIsLineActive(pl *pluginPlayer, l plugin.LineOption) bool {
 	if pl == nil {
 		return false
 	}
+	if pl.lineDisplayNames != nil {
+		return pl.activeLineKey != "" && pl.activeLineKey == pluginLineKey(l)
+	}
 	if u := strings.TrimSpace(pl.stream.StreamURL); u != "" && strings.TrimSpace(l.URL) != "" && u == strings.TrimSpace(l.URL) {
 		return true
 	}
-	if p := strings.TrimSpace(pl.stream.ProviderID); p != "" && strings.EqualFold(p, strings.TrimSpace(l.ProviderID)) {
-		curLbl := strings.TrimSpace(pl.stream.Label)
+	return pluginLineMatchesStreamLabel(l, pl.stream)
+}
+
+func (pl *pluginPlayer) syncActiveLine(preferredKey string) {
+	if pl.lineDisplayNames == nil {
+		return
+	}
+	pl.activeLineKey = ""
+	streamURL := strings.TrimSpace(pl.stream.StreamURL)
+	for _, line := range pl.lines {
+		if streamURL != "" && streamURL == strings.TrimSpace(line.URL) {
+			pl.activeLineKey = pluginLineKey(line)
+			return
+		}
+	}
+	for _, line := range pl.lines {
+		if pluginLineKey(line) == preferredKey {
+			pl.activeLineKey = preferredKey
+			return
+		}
+	}
+	for _, line := range pl.lines {
+		if (line.ResolveRequired || strings.TrimSpace(line.URL) == "") && pluginLineMatchesStreamLabel(line, pl.stream) {
+			pl.activeLineKey = pluginLineKey(line)
+			return
+		}
+	}
+}
+
+func pluginLineMatchesStreamLabel(l plugin.LineOption, stream plugin.ResolvedStream) bool {
+	if p := strings.TrimSpace(stream.ProviderID); p != "" && strings.EqualFold(p, strings.TrimSpace(l.ProviderID)) {
+		curLbl := strings.TrimSpace(stream.Label)
 		optLbl := strings.TrimSpace(l.Label)
 		return curLbl == "" || optLbl == "" || strings.EqualFold(curLbl, optLbl)
 	}
@@ -1469,10 +1548,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 			pl.status = ""
 			cancel()
 
-			enriched := p.enrichLines(stream.Lines)
-			if len(enriched) > 0 {
-				pl.lines = enriched
-			}
+			pl.setLines(p, stream.Lines)
 			if err != nil {
 				mediaPlayers.close()
 				pl.errMsg = err.Error()
@@ -1480,6 +1556,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 			}
 
 			pl.stream = stream
+			pl.syncActiveLine("")
 			if len(pl.lines) > 0 {
 				pl.stream.Lines = pl.lines
 			}
@@ -1557,6 +1634,7 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	}
 	tok := pl.currentEpisodeToken()
 	lbl := pluginLineOptionLabel(line)
+	displayName := pl.lineLabel(line)
 
 	if !hadHealthyVideo {
 		pl.releasePlayer()
@@ -1576,7 +1654,7 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	pl.loading = true
 	pl.loadGen++
 	pl.errMsg = ""
-	pl.status = fmt.Sprintf("正在切换 %s…", lbl)
+	pl.status = fmt.Sprintf("正在切换 %s…", displayName)
 
 	gen := pl.loadGen
 	pauseOnOpen := a.pauseOnOpen()
@@ -1720,9 +1798,8 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			cancel()
 
 			if len(newLines) > 0 {
-				if enriched := p.enrichLines(newLines); len(enriched) > 0 {
-					pl.lines = enriched
-				}
+				pl.setLines(p, newLines)
+				pl.syncActiveLine(pl.activeLineKey)
 			}
 			if err != nil {
 				mediaPlayers.close()
@@ -1734,7 +1811,7 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 					if pl.stream.ProviderID != "" {
 						pl.wantProviderID = pl.stream.ProviderID
 					}
-					a.toast = tl(fmt.Sprintf("%s 暂不可用", lbl))
+					a.toast = tl(fmt.Sprintf("%s 暂不可用", displayName))
 				} else {
 					pl.errMsg = err.Error()
 				}
@@ -1768,6 +1845,7 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			}
 			pl.stream.ProviderID = targetLine.ProviderID
 			pl.stream.Label = pluginLineOptionLabel(targetLine)
+			pl.syncActiveLine(lineKey)
 			if len(headers) > 0 {
 				pl.stream.Headers = headers
 			}
@@ -2064,7 +2142,7 @@ func (a *app) pluginSideLines(p *pluginApp, pl *pluginPlayer) func() []sideOptio
 		for _, line := range pl.lines {
 			l := line
 			out = append(out, sideOption{
-				label: pluginLineOptionLabel(l),
+				label: pl.lineLabel(l),
 				on:    pluginIsLineSelected(pl, l),
 				pick:  func() { a.pluginSelectLine(p, pl, l) },
 			})
@@ -2224,7 +2302,7 @@ func (a *app) pluginLineAndDanmakuBar(c *ui.Context, p *pluginApp, pl *pluginPla
 							shownSelected = true
 						}
 						failed := pl.failedLines[pluginLineKey(l)] && !selected
-						lbl := pluginLineOptionLabel(l)
+						lbl := pl.lineLabel(l)
 						btn := ui.ButtonBase(c.Key(fmt.Sprintf("%s-line-pill:%d:%s:%s", prefix, i, l.ProviderID, l.ID))).
 							Height(25).PaddingX(10).Radius(6).Center().FocusRing(false).Label(rawStr(lbl))
 						if selected {
@@ -3045,7 +3123,7 @@ func (a *app) pluginLineMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 				l := opt
 				active := pluginIsLineSelected(pl, l)
 				failed := pl.failedLines[pluginLineKey(l)] && !active
-				optLbl := pluginLineOptionLabel(l)
+				optLbl := pl.lineLabel(l)
 				row := ui.ButtonBase(c.Key(fmt.Sprintf("%s-line-opt:%d:%s", prefix, i, l.ID))).Role(ui.RoleMenuItemRadio).Checked(active).
 					Height(30).PaddingX(10).Radius(7).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(rawStr(optLbl))
 				if row.Hovered() {
