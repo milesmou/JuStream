@@ -1437,6 +1437,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 	native := a.win != nil && media.NativeAvailable
 	isAudioCard := pl.isAudioCard()
 	pref := strings.TrimSpace(preferredProviderID)
+	probeLines := p.id == "dongpian"
 
 	go func() {
 		rctx, rcancel := context.WithTimeout(ctx, pluginRequestTimeout)
@@ -1461,6 +1462,14 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 					Headers: stream.Headers,
 					Client:  mc,
 				}
+				if probeLines && (pref == "" || strings.EqualFold(pref, "direct")) &&
+					slices.ContainsFunc(stream.Lines, func(line plugin.LineOption) bool {
+						return dongpianDirectURL(line) == strings.TrimSpace(stream.StreamURL)
+					}) {
+					if line, ok := fastestDongpianLine(ctx, stream.Lines, "", opts); ok {
+						applyPluginStreamLine(&stream, line)
+					}
+				}
 				mediaPlayers, err = a.openPluginResolvedStream(ctx, stream.StreamURL, stream.URLKind, stream.IsLiveStream(), isAudioCard, opts, native)
 				if err != nil && ctx.Err() == nil && len(stream.Lines) > 0 {
 					a.post(func() {
@@ -1475,8 +1484,19 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 					if stream.IsLiveStream() || isAudioCard {
 						maxAttempts = 6
 					}
+					lines := stream.Lines
+					if probeLines {
+						if line, ok := fastestDongpianLine(ctx, lines, triedURL, opts); ok {
+							idx := slices.IndexFunc(lines, func(candidate plugin.LineOption) bool {
+								return dongpianDirectURL(candidate) == line.URL
+							})
+							lines = slices.Clone(lines)
+							copy(lines[1:idx+1], lines[:idx])
+							lines[0] = line
+						}
+					}
 					attempts := 0
-					for _, ln := range stream.Lines {
+					for _, ln := range lines {
 						if ctx.Err() != nil || attempts >= maxAttempts {
 							break
 						}
@@ -1517,19 +1537,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						if cerr == nil {
 							mediaPlayers = candPl
 							err = nil
-							stream.StreamURL = cand.URL
-							if cand.URLKind != "" {
-								stream.URLKind = cand.URLKind
-							}
-							if candLive {
-								stream.IsLive = true
-							}
-							if cand.ProviderID != "" {
-								stream.ProviderID = cand.ProviderID
-							}
-							if lbl := pluginLineOptionLabel(cand); lbl != "" {
-								stream.Label = lbl
-							}
+							applyPluginStreamLine(&stream, cand)
 							break
 						}
 					}
@@ -1615,6 +1623,10 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 }
 
 func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineOption) {
+	a.pluginSwitchLine(p, pl, line, false)
+}
+
+func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineOption, automatic bool) {
 	if p == nil || pl == nil {
 		return
 	}
@@ -1644,10 +1656,10 @@ func (a *app) pluginSelectLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	}
 
 	pl.wantProviderID = strings.TrimSpace(line.ProviderID)
-	if pl.wantProviderID != "" {
+	if !automatic && pl.wantProviderID != "" {
 		p.preferredProviderID = pl.wantProviderID
 	}
-	pl.autoRetried = false
+	pl.autoRetried = automatic
 	pl.switchingLineKey = lineKey
 	ctx, cancel := context.WithCancel(context.Background())
 	pl.cancel = cancel
@@ -2050,6 +2062,9 @@ func (a *app) pluginTick(p *pluginApp, pl *pluginPlayer, at, dur time.Duration) 
 	}
 	if verr := pl.pl.vp.Err(); verr != nil && !errors.Is(verr, io.EOF) && !pl.loading {
 		if !pl.autoRetried && len(pl.lines) > 1 {
+			if p.id == "dongpian" && a.probeDongpianFallback(p, pl) {
+				return
+			}
 			for _, l := range pl.lines {
 				if !pluginIsLineActive(pl, l) && !pl.failedLines[pluginLineKey(l)] {
 					pl.autoRetried = true
