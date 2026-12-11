@@ -44,6 +44,22 @@ func startPair(t *testing.T, h Handlers) (*Server, *Client) {
 	return s, c
 }
 
+func TestTestingServerStaysOnLoopbackWithoutDiscovery(t *testing.T) {
+	s := NewServer(ServerConfig{StateDir: t.TempDir(), Name: "书房电脑"}, Handlers{})
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	addr, ok := s.ln.Addr().(*net.TCPAddr)
+	if !ok || !addr.IP.IsLoopback() {
+		t.Fatalf("test listener address = %v, want loopback", s.ln.Addr())
+	}
+	if s.resp != nil {
+		t.Fatal("unit-test server started LAN discovery responders")
+	}
+}
+
 func TestPairExportAndSealedBody(t *testing.T) {
 	_, c := startPair(t, Handlers{Export: func(_ context.Context, parts []string) (Export, error) {
 		return Export{Files: []File{{Path: "Douyin/bilibili-session.json", Data: []byte(`{"sess":"` + strings.Join(parts, "+") + `"}`)}}}, nil
@@ -222,7 +238,7 @@ func TestAuthedMapsStatusAndUnpairedErrors(t *testing.T) {
 
 func freeTCPPort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +274,7 @@ func TestServerPersistsAndRebindsPortAcrossRestarts(t *testing.T) {
 
 func TestServerDefaultPortAndOccupiedFallback(t *testing.T) {
 	// Occupy a known port and seed companion.json with it.
-	occupy, err := net.Listen("tcp", ":0")
+	occupy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +326,7 @@ func TestServerDefaultPortAndOccupiedFallback(t *testing.T) {
 }
 
 func TestServerBindsDefaultPortWhenFree(t *testing.T) {
-	probe, err := net.Listen("tcp", ":"+strconv.Itoa(DefaultPort))
+	probe, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(DefaultPort)))
 	if err != nil {
 		t.Skipf("DefaultPort %d is busy on this host: %v", DefaultPort, err)
 	}

@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
@@ -200,6 +201,179 @@ func TestTestsIsolateTempAndCacheDirs(t *testing.T) {
 			t.Errorf("%s references Library/Caches; use $TMPDIR instead", s)
 		}
 	}
+}
+
+// TestUnitTestsNeverOpenWildcardNetworkListeners keeps local unit tests from
+// triggering Windows Firewall prompts. Test code may bind loopback addresses
+// directly, while production discovery/listener paths must use the
+// testing.Testing guards below.
+func TestUnitTestsNeverOpenWildcardNetworkListeners(t *testing.T) {
+	fset := token.NewFileSet()
+	skipDirs := map[string]bool{
+		".git":          true,
+		"build.noindex": true,
+		"tv":            true,
+		".wrangler":     true,
+		".artideck":     true,
+		".alma":         true,
+	}
+	listenFns := map[string]bool{
+		"Listen":             true,
+		"ListenTCP":          true,
+		"ListenUDP":          true,
+		"ListenPacket":       true,
+		"ListenMulticastUDP": true,
+	}
+
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if skipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, "_test.go") || filepath.Clean(path) == "repo_invariants_test.go" {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Errorf("parse %s: %v", path, err)
+			return nil
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || !listenFns[sel.Sel.Name] || len(call.Args) < 2 {
+				return true
+			}
+			pkg, ok := sel.X.(*ast.Ident)
+			if !ok || pkg.Name != "net" || !isWildcardListenExpr(call.Args[1]) {
+				return true
+			}
+			pos := fset.Position(call.Pos())
+			t.Errorf("%s:%d: unit test opens a wildcard network listener; bind 127.0.0.1 or [::1]", pos.Filename, pos.Line)
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk Go tests: %v", err)
+	}
+
+	guards := []struct {
+		file string
+		want []string
+	}{
+		{"internal/companion/server.go", []string{
+			"go s.srv.Serve(ln)\n\tif !testing.Testing() {",
+			"func companionListenAddr(port int) string {\n\thost := \"\"\n\tif testing.Testing() {",
+		}},
+		{"internal/companion/discover.go", []string{
+			"func Discover(ctx context.Context, wait time.Duration) ([]Peer, error) {\n\tif testing.Testing() {",
+			"if testing.Testing() && (sendMDNS || !allLoopbackIPs(bcasts)) {",
+			"if testing.Testing() && !ip4.IsLoopback() {",
+		}},
+		{"internal/app/companion.go", []string{
+			"func (a *app) checkCompanionFirewall(allow bool) {\n\tif testing.Testing() {",
+		}},
+		{"internal/tvbox/cast.go", []string{"if ssdpAddr != nil && ssdpAddr.IP.IsLoopback()", "listenAddr.IP = net.IPv4(127, 0, 0, 1)"}},
+	}
+	for _, guard := range guards {
+		raw, err := os.ReadFile(guard.file)
+		if err != nil {
+			t.Fatalf("read %s: %v", guard.file, err)
+		}
+		source := strings.ReplaceAll(string(raw), "\r\n", "\n")
+		for _, want := range guard.want {
+			if !strings.Contains(source, want) {
+				t.Errorf("%s lost its unit-test network guard %q", guard.file, want)
+			}
+		}
+	}
+}
+
+func isWildcardListenExpr(expr ast.Expr) bool {
+	switch x := expr.(type) {
+	case *ast.BasicLit:
+		if x.Kind != token.STRING {
+			return false
+		}
+		addr := strings.Trim(x.Value, "`\"")
+		if addr == "" || strings.HasPrefix(addr, ":") {
+			return true
+		}
+		host, _, err := net.SplitHostPort(addr)
+		return err == nil && (host == "" || host == "0.0.0.0" || host == "::")
+	case *ast.BinaryExpr:
+		lit, ok := x.X.(*ast.BasicLit)
+		return ok && lit.Kind == token.STRING && strings.HasPrefix(strings.Trim(lit.Value, "`\""), ":")
+	case *ast.UnaryExpr:
+		comp, ok := x.X.(*ast.CompositeLit)
+		return ok && isWildcardUDPAddr(comp)
+	case *ast.CompositeLit:
+		return isWildcardUDPAddr(x)
+	case *ast.CallExpr:
+		sel, ok := x.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		if !ok || pkg.Name != "net" || sel.Sel.Name != "JoinHostPort" || len(x.Args) != 2 {
+			return false
+		}
+		host, ok := x.Args[0].(*ast.BasicLit)
+		if !ok || host.Kind != token.STRING {
+			return false
+		}
+		value := strings.Trim(host.Value, "`\"")
+		return value == "" || value == "0.0.0.0" || value == "::"
+	default:
+		return false
+	}
+}
+
+func isWildcardUDPAddr(comp *ast.CompositeLit) bool {
+	if len(comp.Elts) == 0 {
+		return true
+	}
+	foundIP := false
+	for _, elt := range comp.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return true
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok || key.Name != "IP" {
+			continue
+		}
+		foundIP = true
+		switch value := kv.Value.(type) {
+		case *ast.BasicLit:
+			ip := strings.Trim(value.Value, "`\"")
+			return ip == "" || ip == "0.0.0.0" || ip == "::"
+		case *ast.SelectorExpr:
+			pkg, ok := value.X.(*ast.Ident)
+			return ok && pkg.Name == "net" && (value.Sel.Name == "IPv4zero" || value.Sel.Name == "IPv6unspecified")
+		case *ast.CallExpr:
+			sel, ok := value.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "ParseIP" || len(value.Args) != 1 {
+				return false
+			}
+			lit, ok := value.Args[0].(*ast.BasicLit)
+			if !ok {
+				return false
+			}
+			ip := strings.Trim(lit.Value, "`\"")
+			return ip == "0.0.0.0" || ip == "::"
+		}
+	}
+	return !foundIP
 }
 
 func astCallsSelector(root ast.Node, pkg, fn string) bool {

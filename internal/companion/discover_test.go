@@ -25,6 +25,13 @@ func startProbeResponder(t *testing.T, peer Peer) int {
 	return c.LocalAddr().(*net.UDPAddr).Port
 }
 
+func TestDiscoverDoesNotScanLANInUnitTests(t *testing.T) {
+	peers, err := Discover(context.Background(), 2*time.Second)
+	if err != nil || len(peers) != 0 {
+		t.Fatalf("Discover in unit test = %+v, %v; want empty, nil", peers, err)
+	}
+}
+
 func TestProbeHostUnicast(t *testing.T) {
 	want := Peer{ID: "desk-1", Name: "书房 PC", Version: Version, Port: 54321}
 	probePort := startProbeResponder(t, want)

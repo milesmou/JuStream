@@ -54,7 +54,12 @@ var castClient = &http.Client{
 // castListenWindow, whichever is sooner, and returns an empty slice when no
 // renderer answers.
 func DiscoverCastDevices(ctx context.Context) ([]CastDevice, error) {
-	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero})
+	listenAddr := &net.UDPAddr{IP: net.IPv4zero}
+	if ssdpAddr != nil && ssdpAddr.IP.IsLoopback() {
+		// Unit tests replace the multicast target with a loopback responder.
+		listenAddr.IP = net.IPv4(127, 0, 0, 1)
+	}
+	conn, err := net.ListenUDP("udp4", listenAddr)
 	if err != nil {
 		return nil, fmt.Errorf("tvbox: SSDP listen: %w", err)
 	}

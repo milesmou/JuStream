@@ -165,7 +165,7 @@ func TestCompanionExportIncludesFanqieSessionAndShelf(t *testing.T) {
 }
 
 func TestCompanionServiceRebindsStablePortAcrossToggle(t *testing.T) {
-	ln, err := net.Listen("tcp", ":0")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/coder/websocket"
@@ -150,13 +151,15 @@ func (s *Server) Start() error {
 	}
 	s.srv = &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go s.srv.Serve(ln)
-	s.resp = startResponder(s.peer)
+	if !testing.Testing() {
+		s.resp = startResponder(s.peer)
+	}
 	return nil
 }
 
 func (s *Server) listen() (ln net.Listener, persist bool, err error) {
 	if s.cfg.Port > 0 {
-		ln, err = net.Listen("tcp", ":"+strconv.Itoa(s.cfg.Port))
+		ln, err = net.Listen("tcp", companionListenAddr(s.cfg.Port))
 		return ln, err == nil, err
 	}
 	s.mu.Lock()
@@ -165,13 +168,23 @@ func (s *Server) listen() (ln net.Listener, persist bool, err error) {
 	if preferred <= 0 || preferred > 65535 {
 		preferred = DefaultPort
 	}
-	if ln, err = net.Listen("tcp", ":"+strconv.Itoa(preferred)); err == nil {
+	if ln, err = net.Listen("tcp", companionListenAddr(preferred)); err == nil {
 		return ln, true, nil
 	}
 	// Fall back to an ephemeral port if the preferred port is occupied (e.g.
 	// another instance or OS reservation) without overwriting the saved port.
-	ln, err = net.Listen("tcp", ":0")
+	ln, err = net.Listen("tcp", companionListenAddr(0))
 	return ln, false, err
+}
+
+// companionListenAddr keeps unit tests on loopback. Production listens on all
+// interfaces so paired TVs on the LAN can reach the desktop.
+func companionListenAddr(port int) string {
+	host := ""
+	if testing.Testing() {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 // Port is the port the server listens on.

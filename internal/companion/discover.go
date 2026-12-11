@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -227,11 +228,21 @@ func parseMDNS(b []byte, from *net.UDPAddr) (Peer, bool) {
 // probe, falling back to a private /24 unicast sweep when multicast and
 // broadcast get no reply (such as 5 GHz Wi-Fi routers isolating L2 broadcasts).
 func Discover(ctx context.Context, wait time.Duration) ([]Peer, error) {
+	if testing.Testing() {
+		return []Peer{}, nil
+	}
 	return discoverWith(ctx, wait, DiscoveryPort, broadcastAddrs(), lanUnicastTargets, true)
 }
 
 func discoverWith(ctx context.Context, wait time.Duration, probePort int, bcasts []net.IP, unicastTargets func() []net.IP, sendMDNS bool) ([]Peer, error) {
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{})
+	if testing.Testing() && (sendMDNS || !allLoopbackIPs(bcasts)) {
+		return []Peer{}, nil
+	}
+	listenAddr := &net.UDPAddr{}
+	if testing.Testing() {
+		listenAddr.IP = net.IPv4(127, 0, 0, 1)
+	}
+	c, err := net.ListenUDP("udp4", listenAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -277,6 +288,9 @@ func discoverWith(ctx context.Context, wait time.Duration, probePort int, bcasts
 			cachedTargets = unicastTargets()
 		}
 		for _, ip := range cachedTargets {
+			if testing.Testing() && !ip.IsLoopback() {
+				continue
+			}
 			if ctx.Err() != nil {
 				return
 			}
@@ -325,6 +339,15 @@ func discoverWith(ctx context.Context, wait time.Duration, probePort int, bcasts
 	return out, nil
 }
 
+func allLoopbackIPs(ips []net.IP) bool {
+	for _, ip := range ips {
+		if !ip.IsLoopback() {
+			return false
+		}
+	}
+	return true
+}
+
 // ProbeHost sends a unicast UDP discovery probe to host:DiscoveryPort and
 // returns the desktop Peer advertising its live HTTP port.
 func ProbeHost(ctx context.Context, host string, wait time.Duration) (Peer, error) {
@@ -355,8 +378,15 @@ func probeHostPort(ctx context.Context, host string, port int, wait time.Duratio
 			return Peer{}, fmt.Errorf("no IPv4 address for %s", host)
 		}
 	}
+	if testing.Testing() && !ip4.IsLoopback() {
+		return Peer{}, ErrProbeTimeout
+	}
 
-	c, err := net.ListenUDP("udp4", &net.UDPAddr{})
+	listenAddr := &net.UDPAddr{}
+	if testing.Testing() {
+		listenAddr.IP = net.IPv4(127, 0, 0, 1)
+	}
+	c, err := net.ListenUDP("udp4", listenAddr)
 	if err != nil {
 		return Peer{}, err
 	}

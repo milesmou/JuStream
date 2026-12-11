@@ -149,6 +149,10 @@ func (a *app) startCompanionServer(byUser bool) {
 // service and, with allow, has it let them, which asks for administrator
 // rights.
 func (a *app) checkCompanionFirewall(allow bool) {
+	if testing.Testing() {
+		a.comp.fw = fwAllowed
+		return
+	}
 	if allow {
 		a.comp.fw = fwAsking
 	}
