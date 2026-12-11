@@ -1675,17 +1675,11 @@ func TestHGPlayerUpcomingSeasonKeepsPlaybackAndEmptySeriesShowsNotice(t *testing
 
 	// Opening the player directly on an empty/unreleased series settles cleanly without looping.
 	a.hgOpenPlayer(hg.Series{ID: "s-empty", Title: "未上线新剧"}, nil, 0)
-	deadline := time.Now().Add(150 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		select {
-		case fn := <-a.posted:
-			fn()
-			tt.Frame()
-		default:
-			tt.Frame()
-			time.Sleep(5 * time.Millisecond)
-		}
-	}
+	waitUntil(t, a, tt, "unreleased series notice", func() bool {
+		return !a.hg.player.listLoading && tt.HasText("该剧暂未上线，上线后即可观看")
+	})
+	tt.Advance(time.Second)
+	tt.Frame()
 	if epCalls.Load() != 1 {
 		t.Fatalf("ListEpisodes called %d times for empty series, want 1", epCalls.Load())
 	}

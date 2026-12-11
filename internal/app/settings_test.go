@@ -20,6 +20,7 @@ func TestVideoSheetKeepsReboundFullscreen(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	previous := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	previous.loadSettings(file)
+	previous.mode = modeDouyin
 	previous.bindKey(actFullscreen, keyCombo{0, ui.KeyF})
 	if err := previous.flushSettings(); err != nil {
 		t.Fatal(err)
@@ -507,6 +508,7 @@ func TestDockLabelsSetting(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	tt := newTester(a)
 	tt.Frame()
 	names := func() int { return strings.Count(strings.Join(tt.Texts(), "\n"), "精选") }

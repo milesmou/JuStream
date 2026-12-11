@@ -1048,7 +1048,11 @@ func (l modeLayout) availableModes() []appMode {
 		}
 		m := pluginMode(id)
 		if !slices.Contains(out, m) {
-			out = append(out, m)
+			if m == modePlugin {
+				out = slices.Insert(out, slices.Index(out, modeRenren)+1, m)
+			} else {
+				out = append(out, m)
+			}
 		}
 	}
 	return out
@@ -1847,7 +1851,7 @@ func (a *app) brandMenuModeGrid(c *ui.Context, modes []appMode) {
 		for start := 0; start < len(modes); start += cols {
 			end := min(start+cols, len(modes))
 			rowModes := modes[start:end]
-			ui.Row(c.Key("brand-menu-row:"+strconv.Itoa(start/cols))).Gap(6).Children(func() {
+			ui.Row(c.Key("brand-menu-row:" + strconv.Itoa(start/cols))).Gap(6).Children(func() {
 				for _, m := range rowModes {
 					a.brandMenuModeCard(c, m)
 				}

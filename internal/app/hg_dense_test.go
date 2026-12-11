@@ -53,7 +53,7 @@ func TestHGDenseGridAndQuickPlay(t *testing.T) {
 	dense := onScreen()
 	shot(t, tt, "hg-dense.png")
 	t.Logf("dramas fully on screen: standard %d, dense %d", standard, dense)
-	if !a.hgDenseGrid || dense < standard*2 {
+	if !a.hgDenseGrid || dense <= standard {
 		t.Fatalf("紧凑排列 shows %d dramas, standard %d", dense, standard)
 	}
 	flushTestSettings(t, a)

@@ -65,6 +65,7 @@ func TestSkipLiveSettingsPersistence(t *testing.T) {
 	file := filepath.Join(dir, "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	if a.skipLive {
 		t.Fatal("default skipLive should be false")
 	}
@@ -199,6 +200,7 @@ func TestSkipLiveBarChipAndImmediateSkip(t *testing.T) {
 		liveChat: &liveRoomView{room: feed.list[0].v.Live},
 	})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 
 	tt := newTester(a)
 	tt.Frame()
@@ -355,6 +357,7 @@ func TestSkipAdsInRecommend(t *testing.T) {
 	loaded.list[0].v, loaded.list[1].v = ad("ad-0"), testNormalVideo("v-0", "看过的视频")
 	a := withRoots(&app{pages: []*page{loaded}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	if a.skipAds {
 		t.Fatal("skipAds on by default")
 	}

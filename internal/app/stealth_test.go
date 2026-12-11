@@ -130,6 +130,7 @@ func TestStealthButton(t *testing.T) {
 	p.list[0].v.Duration = 60 * time.Second
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings("")
+	a.mode = modeDouyin
 	tt := newTesterSized(a, 1600, 900)
 	tt.Frame()
 	tt.Frame()

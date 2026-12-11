@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,12 +74,20 @@ func TestHGFeedSwipesDramas(t *testing.T) {
 // 漫剧 it plays only 漫剧, at once and after, kept for the next launch.
 func TestHGFeedKeepsScreenPanelAndScope(t *testing.T) {
 	t.Parallel()
+	comicsReady := make(chan struct{})
+	releaseComics := sync.OnceFunc(func() { close(comicsReady) })
+	defer releaseComics()
 	svc := &stubHGService{
-		discoverFn: func(_ context.Context, channel, _ string) (hg.Page[hg.Series], error) {
+		discoverFn: func(ctx context.Context, channel, _ string) (hg.Page[hg.Series], error) {
 			switch channel {
 			case "推荐":
 				return hg.Page[hg.Series]{Items: []hg.Series{{ID: "s1", Title: "逆袭龙王"}, {ID: "s2", Title: "太奶奶驾到"}, {ID: "s3", Title: "闪婚总裁"}}}, nil
 			case "漫剧":
+				select {
+				case <-comicsReady:
+				case <-ctx.Done():
+					return hg.Page[hg.Series]{}, ctx.Err()
+				}
 				return hg.Page[hg.Series]{Items: []hg.Series{{ID: "m1", Title: "修仙漫"}, {ID: "m2", Title: "重生漫"}, {ID: "m3", Title: "系统漫"}}}, nil
 			}
 			return hg.Page[hg.Series]{}, nil
@@ -132,6 +141,10 @@ func TestHGFeedKeepsScreenPanelAndScope(t *testing.T) {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Frame()
+	if !a.hg.feedAdvancePending {
+		t.Fatal("expected the scope switch to wait for the comic feed")
+	}
+	releaseComics()
 	isComic := func() bool { return len(playing()) > 0 && playing()[0] == 'm' }
 	waitUntil(t, a, tt, "a 漫剧 at once", isComic)
 	for range 2 {

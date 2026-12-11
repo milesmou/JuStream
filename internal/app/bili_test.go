@@ -2155,6 +2155,7 @@ func TestBiliLongDescScrollsUnderStage(t *testing.T) {
 	}
 	a.bili.player.video.Desc = b.String() + "简介最后一行"
 	tt.Frame()
+	tt.Frame() // The truncation flag comes from the previous layout.
 	if err := tt.Click("展开"); err != nil {
 		t.Fatal(err)
 	}
@@ -2683,7 +2684,7 @@ func TestBiliFullScreenPreservedAcrossNavigation(t *testing.T) {
 		a.theater = false
 
 		// Opening a UGC video in OS fullscreen keeps window fullscreen and stays
-		// in the normal two-column shell (dock visible, not theater row).
+		// in the normal two-column shell with its episode or comment panel.
 		a.biliOpenVideo(bili.Video{AID: 1, BVID: "BV1fs000001", Title: "全屏测试视频"})
 		if !a.fullScreen() || a.theater {
 			t.Fatalf("after biliOpenVideo: fullScreen=%v theater=%v, want true/false", a.fullScreen(), a.theater)
@@ -2692,8 +2693,8 @@ func TestBiliFullScreenPreservedAcrossNavigation(t *testing.T) {
 		if _, ok := tt.Access("bili-theater-row"); ok {
 			t.Fatal("OS fullscreen without theater unexpectedly rendered bili-theater-row")
 		}
-		if _, ok := tt.Find("首页"); !ok {
-			t.Fatal("OS fullscreen without theater should keep normal MyBili dock visible")
+		if _, ok := tt.Find("首页"); ok {
+			t.Fatal("the browsing dock should stay hidden during playback")
 		}
 
 		// Opening a PGC season keeps OS fullscreen.

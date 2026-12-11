@@ -280,12 +280,12 @@ private val modePickerOrder = listOf(
     Mode.HONGGUO,
     Mode.BILI,
     Mode.RENREN,
+    Mode.DONGPIAN,
     Mode.TVBOX,
     Mode.DOUYIN,
     Mode.FANQIE,
     Mode.LIVE,
     Mode.XIMALAYA,
-    Mode.DONGPIAN,
 )
 
 internal val MODE_PICKER_CARD_WIDTH = 112.dp

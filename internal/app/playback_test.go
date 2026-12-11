@@ -414,6 +414,7 @@ func TestLeavingTheAppPausesOrOpensPip(t *testing.T) {
 	p := stub("推荐", 2)
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	tt := newTester(a)
 	a.openSettings(settingsLook)
 	tt.Frame()

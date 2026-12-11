@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -484,7 +485,7 @@ func TestQRLoginPersistenceAndLogout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected session file at %s: %v", sessPath, err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("session file perm = %o, want 0600", info.Mode().Perm())
 	}
 

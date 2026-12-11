@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -525,7 +526,7 @@ func TestQRLoginStateMachineAndSessionPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session file missing at %s: %v", sessFile, err)
 	}
-	if st.Mode().Perm()&0o077 != 0 {
+	if runtime.GOOS != "windows" && st.Mode().Perm()&0o077 != 0 {
 		t.Fatalf("session file permissions %o too open, want 0600", st.Mode().Perm())
 	}
 

@@ -59,7 +59,7 @@ func TestDouyinDockDefaultShowsLikesAndSaves(t *testing.T) {
 		tt := newTesterSized(a, 1280, 900)
 		tt.Frame()
 
-		wantOrder := []string{"历史", "下载列表", "引力场", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
+		wantOrder := []string{"历史", "精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"}
 		var prevY float32 = -1
 		for _, label := range wantOrder {
 			r, ok := tt.Find(label)
@@ -154,7 +154,7 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 		[]string{"likes", "bogus", "likes", "saves"},
 		[]string{"bogus", dyDockHome, dyDockPicks, dyDockFeed, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLikes, dyDockSaves, dyDockLocal},
 	)
-	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockDownloads, dyDockHome, dyDockPicks, dyDockFeed, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
+	wantOrder := []string{dyDockLikes, dyDockSaves, dyDockHist, dyDockDownloads, dyDockPicks, dyDockFeed, dyDockFollow, dyDockFriends, dyDockLive, dyDockDrama, dyDockLocal}
 	if got := parsed.ordered(); !slices.Equal(got, wantOrder) {
 		t.Fatalf("normalized order = %v, want %v", got, wantOrder)
 	}
@@ -198,21 +198,21 @@ func TestDouyinDockCustomizationAndPersistence(t *testing.T) {
 	// Move 我的喜欢 up, and hide 历史 and 下载列表.
 	clickScrolled("我的喜欢 上移")
 	tt.Frame()
-	if ord := a.dyDock.ordered(); ord[8] != dyDockLikes || ord[9] != dyDockDrama {
+	if ord := a.dyDock.ordered(); slices.Index(ord, dyDockLikes)+1 != slices.Index(ord, dyDockDrama) {
 		t.Fatalf("expected 我的喜欢 moved above 短剧, got %v", ord)
 	}
 	if !tt.HasText("恢复默认") {
 		t.Fatal("恢复默认 should appear after customizing dock order")
 	}
 
-	for _, label := range []string{"显示 历史", "显示 下载列表"} {
+	for _, label := range []string{"显示 历史", "显示 下载"} {
 		clickScrolled(label)
 		tt.Frame()
 	}
 
 	// Try hiding every available root page: the last one must stay visible.
 	for _, label := range []string{
-		"显示 引力场", "显示 精选", "显示 推荐", "显示 关注", "显示 朋友",
+		"显示 精选", "显示 推荐", "显示 关注", "显示 朋友",
 		"显示 直播", "显示 短剧", "显示 我的喜欢", "显示 我的收藏", "显示 本地",
 	} {
 		if err := tt.Click(label); err == nil {
@@ -289,8 +289,9 @@ func TestDouyinDockShortWindowScrollProtection(t *testing.T) {
 	if !ok {
 		t.Fatal("missing 本地 after scrolling dock")
 	}
-	if localRect.Y+localRect.H > 640-dockBottomClear {
-		t.Fatalf("scrolled 本地 exceeded bottom clearance: bottom=%.1f > %.1f", localRect.Y+localRect.H, 640-dockBottomClear)
+	clearance := onOff(embeddedDock, float32(8), dockBottomClear)
+	if localRect.Y+localRect.H > 640-clearance {
+		t.Fatalf("scrolled 本地 exceeded bottom clearance: bottom=%.1f > %.1f", localRect.Y+localRect.H, 640-clearance)
 	}
 	if err := tt.Click("本地"); err != nil {
 		t.Fatalf("click scrolled 本地: %v", err)

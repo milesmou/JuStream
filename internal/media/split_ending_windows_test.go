@@ -51,6 +51,19 @@ func TestSplitAudioDrainsTailAfterVideoLastFrame(t *testing.T) {
 	l.paused = false
 	l.speed = 1.5
 
+	// Software video advances when it is drawn.
+	vp.Play()
+	view := ui.NewTester(func(c *ui.Context) { ui.Video(c, vp).Size(64, 64) }, 64, 64)
+	vpDeadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(vpDeadline) && !vp.Ended() {
+		view.Advance(20 * time.Millisecond)
+		view.Frame()
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !vp.Ended() {
+		t.Fatal("video player did not reach Ended()")
+	}
+
 	// Audio track is 1.4s; video track ends at 1.0s leaving ~400ms of tail audio.
 	adec := &silentPCMDecoder{frames: int64(sampleRate) * 14 / 10}
 	ap := audio.NewPlayer(adec)
@@ -66,16 +79,6 @@ func TestSplitAudioDrainsTailAfterVideoLastFrame(t *testing.T) {
 		speed: 1.5,
 	}
 	l.split.attachEnd(l)
-
-	// Drive vp to Ended() == true.
-	vp.Play()
-	vpDeadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(vpDeadline) && !vp.Ended() {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !vp.Ended() {
-		t.Fatal("video player did not reach Ended()")
-	}
 
 	// Simulate video sitting motionless at its last frame well past splitStall (200ms).
 	baseNow := time.Now()

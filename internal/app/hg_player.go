@@ -3115,14 +3115,14 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		scroll := ui.Scroll(c.Key("hg-drawer-scroll")).Grow(1).MinHeight(0).Padding(10, hgDrawerPadX, 16, hgDrawerPadX).Gap(8)
 		gridW := cmp.Or(scroll.Bounds().W, float32(hgDrawerWidth)) - 2*hgDrawerPadX
 		hp.pickCols = max(1, int((gridW+hgEpisodeGap)/(hgEpisodeCellW+hgEpisodeGap)))
+		rowWidth := float32(hp.pickCols*(hgEpisodeCellW+hgEpisodeGap) - hgEpisodeGap)
 		scroll.Children(func() {
 			if len(hp.seasons) > 1 {
 				a.hgSeasonPicker(c, "hg-drawer-seasons", hp.seasons, hp.series.ID, &hp.seasonPicker, func(sn hg.Season) {
 					a.hgPlayerSwitchSeason(sn, false)
 				})
 				if len(hp.episodes) > 0 {
-					lineW := hp.pickCols*(hgEpisodeCellW+hgEpisodeGap) - hgEpisodeGap
-					ui.Box(c.Key("hg-season-episode-divider")).Width(float32(lineW)).Height(1).AlignSelf(ui.Center).Background(pal.hairline)
+					ui.Box(c.Key("hg-season-episode-divider")).Width(rowWidth).Height(1).AlignSelf(ui.Center).Background(pal.hairline)
 				}
 			}
 
@@ -3166,7 +3166,10 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 			start := hp.epGroup * hgEpisodeGroupSize
 			end := min(len(hp.episodes), start+hgEpisodeGroupSize)
 			picking := hp.pickingEpisodes()
-			grid := ui.Row(c.Key(fmt.Sprintf("hg-drawer-grid:%d", hp.epGroup))).FillWidth().Wrap().Gap(hgEpisodeGap).Justify(ui.Center)
+			grid := ui.Row(c.Key(fmt.Sprintf("hg-drawer-grid:%d", hp.epGroup))).Width(rowWidth).AlignSelf(ui.Center).Wrap().Gap(hgEpisodeGap)
+			if end-start <= hp.pickCols {
+				grid.Justify(ui.Center)
+			}
 			grid.Children(func() {
 				for i := start; i < end; i++ {
 					ep := hp.episodes[i]

@@ -406,12 +406,7 @@ func TestHGDiscoverChannelCacheAndDeduplication(t *testing.T) {
 		t.Fatalf("unexpected dedup order: %+v", recList.items)
 	}
 
-	// Switch to 漫剧 (already warmed by orbit startup), then back to 推荐:
-	// both channels must reuse their in-memory cache without extra Discover calls.
-	svc.mu.Lock()
-	recCallsBefore := len(svc.discoverCalls)
-	svc.mu.Unlock()
-
+	// Load 漫剧 once, then check that both channels reuse their in-memory cache.
 	if err := tt.Click("漫剧"); err != nil {
 		t.Fatal(err)
 	}
@@ -422,6 +417,9 @@ func TestHGDiscoverChannelCacheAndDeduplication(t *testing.T) {
 	if !tt.HasText("漫剧之王") {
 		t.Fatalf("expected 漫剧 content, got %q", tt.Texts())
 	}
+	svc.mu.Lock()
+	recCallsBefore := len(svc.discoverCalls)
+	svc.mu.Unlock()
 
 	if err := tt.Click("推荐"); err != nil {
 		t.Fatal(err)
@@ -429,6 +427,13 @@ func TestHGDiscoverChannelCacheAndDeduplication(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("推荐一") || !tt.HasText("推荐三") {
 		t.Fatalf("cached 推荐 items not visible after switch back: %q", tt.Texts())
+	}
+	if err := tt.Click("漫剧"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("漫剧之王") {
+		t.Fatal("cached 漫剧 items not visible after switch back")
 	}
 	svc.mu.Lock()
 	totalCalls := len(svc.discoverCalls)

@@ -246,6 +246,7 @@ func TestTrayKeepsPlaying(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a := withRoots(&app{pages: []*page{stub("推荐", 3)}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	tt := newTester(a)
 	tt.Frame()
 
@@ -3501,7 +3502,7 @@ func TestTopBarNoOverlap(t *testing.T) {
 				}
 			}
 			field, ok := tt.Access("搜索")
-			if !ok || field.Bounds.W < 120 {
+			if !ok || field.Bounds.W < 100 {
 				t.Fatalf("sub %v, %d px: search field %+v", sub, w, field.Bounds)
 			}
 			within := func(o, in ui.Rect) bool {

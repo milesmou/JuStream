@@ -164,6 +164,7 @@ func (a *app) hgFeedOpen(s hg.Series) {
 func (a *app) hgFeedStep(delta int) {
 	h := a.hg
 	hp := h.player
+	h.feedAdvancePending = false
 	now := time.Now()
 	if now.Sub(h.feedNav) < 400*time.Millisecond { // each drama gets a player of its own
 		return
@@ -176,6 +177,7 @@ func (a *app) hgFeedStep(delta int) {
 	if next >= len(h.feed) {
 		s, ok := a.hgFeedPick()
 		if !ok {
+			h.feedAdvancePending = a.hgFeedLoading()
 			a.indicate("正在找更多"+a.hgFeedNoun()+"…", "")
 			return
 		}

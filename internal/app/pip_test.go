@@ -65,6 +65,7 @@ func TestPipShape(t *testing.T) {
 	ready(t, p.list[0])
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	a.setPip(true)
 	pt := newPipTester(a, 480, 270)
 	pt.Move(240, 100)

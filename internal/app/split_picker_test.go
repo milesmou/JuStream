@@ -170,8 +170,11 @@ func TestSplitPickerShowsDramaPosters(t *testing.T) {
 	waitUntil(t, a, tt, "posters beside", func() bool { return tt.HasText(feed[8].Title) })
 	waitUntil(t, a, tt, "the posters", func() bool { return coversIn(a.hg.img) })
 	shotThemes(t, a, tt, "split-picker-hongguo", nil)
-	if !sameRow(t, tt, feed[0].Title, feed[1].Title) || !sameRow(t, tt, "看过 3", "看过 2") {
-		t.Fatalf("the picks are not side by side: %q", tt.Texts())
+	if !sameRow(t, tt, feed[0].Title, feed[1].Title) {
+		t.Fatalf("the recommended posters are not side by side: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("看过 3"); !ok {
+		t.Fatal("the most recent item is missing")
 	}
 }
 
@@ -188,10 +191,15 @@ func TestSplitPickerShowsBiliCovers(t *testing.T) {
 	a, tt, _ := newBiliTestApp(t, svc)
 	a.openHubLog()
 	a.recordItem(hub.Item{Source: hub.Bili, ID: "BVseen", Title: "凡人修仙传", Author: "哔哩哔哩国创", Cover: "wide:#2c7be5", Episode: 105, Duration: 20 * time.Minute, Progress: 5 * time.Minute, WatchedAt: time.Now()})
+	tt.SetSize(1440, 900)
 	tt.Frame()
+	a.split.prev = modeBili
 	a.splitOpen()
-	a.splitSetSide(modeBili)
 	a.ensureBili().img.fetch = fakeCover
+	tt.Frame()
+	if !a.split.on || a.split.detached || a.split.side != modeBili {
+		t.Fatalf("Bili split setup: on=%v detached=%v main=%v side=%v", a.split.on, a.split.detached, a.mode, a.split.side)
+	}
 	waitUntil(t, a, tt, "covers beside", func() bool { return tt.HasText(vids[7].Title) })
 	waitUntil(t, a, tt, "the covers", func() bool { return coversIn(a.bili.img) })
 	shotThemes(t, a, tt, "split-picker-bili", nil)

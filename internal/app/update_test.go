@@ -46,6 +46,7 @@ func TestUpdatePillAndDialog(t *testing.T) {
 	}
 	a.checkUpdate(false)
 	pump("the check")
+	tt.Frame() // Lay out the search field using the new right-hand controls' measured width.
 
 	pillRect, ok := tt.Find("有新版本 v9.9.9")
 	if !ok {

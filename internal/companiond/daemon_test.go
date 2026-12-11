@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -141,7 +142,7 @@ func TestAdminTokenGenerationPersistenceAndOverride(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat admin-token: %v", err)
 	}
-	if perm := fi.Mode().Perm(); perm != 0o600 {
+	if perm := fi.Mode().Perm(); runtime.GOOS != "windows" && perm != 0o600 {
 		t.Errorf("admin-token mode = %04o, want 0600", perm)
 	}
 	_ = s1.Close()
@@ -409,7 +410,7 @@ func TestSettingsPersistenceAndTTSKeyLifecycle(t *testing.T) {
 	// Verify Douyin/settings.json on disk is 0600 and reloadable across restarts.
 	settingsFile := filepath.Join(dataDir, "Douyin", "settings.json")
 	fi, err := os.Stat(settingsFile)
-	if err != nil || fi.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("settings.json stat=%v err=%v", fi, err)
 	}
 	reloaded, err := openSettingsStore(settingsFile, "Fallback")
@@ -817,7 +818,7 @@ func TestAccountsCookieImportsLogoutAndQRFlows(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s session file missing at %s: %v", tc.platform, absFile, err)
 		}
-		if perm := fi.Mode().Perm(); perm != 0o600 {
+		if perm := fi.Mode().Perm(); runtime.GOOS != "windows" && perm != 0o600 {
 			t.Errorf("%s session file mode = %04o, want 0600", tc.platform, perm)
 		}
 	}

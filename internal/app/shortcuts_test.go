@@ -198,6 +198,7 @@ func TestSpeedKeys(t *testing.T) {
 	a := withRoots(&app{pages: []*page{stub("推荐", 2)}})
 	a.speedStep = 0.1
 	tt := newTester(a)
+	a.now = tt.Now
 	tt.Frame()
 	// The stage's indicator: its label alone, the speed button's being "倍速：…".
 	says := func(value string) bool { return tt.HasText("倍速") && tt.HasText(value) }
@@ -211,7 +212,7 @@ func TestSpeedKeys(t *testing.T) {
 	if a.playSpeed() != 1.3 || a.speedBits.Load() != before || !says("1.3x") {
 		t.Fatalf("] ×3 by 0.1, pressing: %gx, players at %gx", a.playSpeed(), math.Float64frombits(a.speedBits.Load()))
 	}
-	time.Sleep(speedSettle)
+	tt.Advance(speedSettle)
 	tt.Frame()
 	if a.playSpeed() != 1.3 || math.Float64frombits(a.speedBits.Load()) != 1.3 || !says("1.3x") {
 		t.Fatalf("] ×3 by 0.1: %gx, texts %q", a.playSpeed(), tt.Texts())
@@ -250,6 +251,7 @@ func TestSpeedKeysMyTV(t *testing.T) {
 	svc := newFakeTVService()
 	svc.play.Subs = nil
 	a, tt, opened := newTVTestApp(t, svc)
+	a.now = tt.Now
 	a.switchMode(modeTVBox)
 	a.tvAddSubscription("", "http://nas/t4/tok")
 	waitTV(t, a, tt, "config", func() bool { return a.tv.loaded != nil })
@@ -266,7 +268,7 @@ func TestSpeedKeysMyTV(t *testing.T) {
 	if got != 1 {
 		t.Fatalf("[ ×2 in MyTV, pressing: player at %g; want 1 until the presses stop", got)
 	}
-	time.Sleep(speedSettle)
+	tt.Advance(speedSettle)
 	tt.Frame()
 	fp.mu.Lock()
 	got = fp.speed

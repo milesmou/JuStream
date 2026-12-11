@@ -813,6 +813,7 @@ func (a *app) pluginContinueWatchingRail(c *ui.Context, p *pluginApp, entries []
 					if badge == "" && e.EpisodeNum > 0 {
 						badge = fmt.Sprintf("第%d集", e.EpisodeNum)
 					}
+					badge = tl(badge)
 					if e.PositionSec > 0 {
 						badge = strings.TrimSpace(badge + " · " + clock(pluginSecDuration(e.PositionSec)))
 					}

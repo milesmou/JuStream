@@ -147,6 +147,7 @@ func TestDanmakuFilterSettings(t *testing.T) {
 	ready(t, p.list[0])
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	if a.dmMergeOff || len(a.dmBlock) != 0 {
 		t.Fatalf("defaults: merge off %v, blocked %v", a.dmMergeOff, a.dmBlock)
 	}

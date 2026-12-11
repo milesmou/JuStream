@@ -166,8 +166,15 @@ func (p *paced) Next() (ui.VideoFrame, error) {
 
 func (p *paced) Rewind() error {
 	if to := p.to.Swap(0); to != 0 {
-		p.done.Store(to - 1)
-		return p.VideoDecoder.RewindTo(time.Duration(to - 1))
+		at := time.Duration(to - 1)
+		p.done.Store(int64(at))
+		if dec, ok := any(p.VideoDecoder).(interface {
+			Seek(time.Duration) (time.Duration, error)
+		}); ok {
+			_, err := dec.Seek(at)
+			return err
+		}
+		return p.VideoDecoder.RewindTo(at)
 	}
 	p.done.Store(0)
 	return p.VideoDecoder.Rewind()
@@ -1985,7 +1992,7 @@ func (a *app) keySpeed(s float64) {
 		}
 		a.pluginSpeeds[a.resolvePluginID(a.mode)] = cs
 	}
-	a.speedDue = time.Now().Add(speedSettle)
+	a.speedDue = a.clockNow().Add(speedSettle)
 }
 
 // settleSpeed plays the speed the keys chose once speedSettle has passed
@@ -1994,7 +2001,7 @@ func (a *app) settleSpeed(c *ui.Context) {
 	if a.speedDue.IsZero() {
 		return
 	}
-	if wait := time.Until(a.speedDue); wait > 0 {
+	if wait := a.speedDue.Sub(a.clockNow()); wait > 0 {
 		c.After(wait)
 		return
 	}

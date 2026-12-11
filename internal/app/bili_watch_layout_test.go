@@ -51,7 +51,7 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 	a.biliLoadDetail(a.bili.player)
 	waitUntil(t, a, tt, "detail loaded", func() bool { return tt.HasText("沉浸布局测试片") && tt.HasText("世界周刊") })
 
-	// Wide 1920x1080 in default classic mode keeps dock visible and uses wide watch inset
+	// Wide 1920x1080 in default classic mode uses a wide watch inset
 	// (no legacy 1500px centered wings), while leaving biliPageInset untouched.
 	if got := biliPageInset(2560); got <= 400 {
 		t.Fatalf("biliPageInset(2560) = %v, expected legacy cap preserved", got)
@@ -59,8 +59,8 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 	tt.SetSize(1920, 1080)
 	tt.Frame()
 	tt.Frame()
-	if _, ok := tt.Access("首页"); !ok {
-		t.Fatalf("expected left dock visible in classic watch mode")
+	if _, ok := tt.Access("首页"); ok {
+		t.Fatal("the browsing dock should be hidden in classic watch mode")
 	}
 	classicDm, ok := tt.Access("弹幕输入框")
 	if !ok {
@@ -79,8 +79,7 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 	if !a.biliImmersiveWatch() {
 		t.Fatalf("biliWatchLayout = %q, want immersive", a.biliWatchLayout)
 	}
-	// Left dock is auto-hidden in immersive watch mode, letting the stage & danmaku bar
-	// reclaim the left edge and stretch taller down to the bottom of the window.
+	// The immersive stage and danmaku bar stretch taller down to the bottom of the window.
 	if _, ok := tt.Access("首页"); ok {
 		t.Fatalf("left dock should hide in immersive watch mode")
 	}
@@ -132,15 +131,15 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 		t.Fatalf("expected immersive 简介 to expand on click")
 	}
 
-	// Portrait / commentsBelow (#207) hides the layout toggle and preserves the left dock.
+	// Portrait / commentsBelow (#207) hides the layout toggle.
 	a.commentsBelow = true
 	tt.Frame()
 	tt.Frame()
 	if _, ok := tt.Access("沉浸布局"); ok {
 		t.Fatalf("expected layout toggle hidden when commentsBelow is enabled")
 	}
-	if _, ok := tt.Access("首页"); !ok {
-		t.Fatalf("expected left dock kept visible when commentsBelow is enabled")
+	if _, ok := tt.Access("首页"); ok {
+		t.Fatal("the browsing dock should stay hidden with comments below")
 	}
 	a.commentsBelow = false
 	tt.Frame()
@@ -176,7 +175,7 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 		t.Fatalf("reloaded biliWatchLayout = %q, want immersive", reloaded.biliWatchLayout)
 	}
 
-	// Clicking 经典布局 restores classic mode and brings back the left dock.
+	// Clicking 经典布局 restores classic mode.
 	if err := tt.Click("经典布局"); err != nil {
 		t.Fatalf("click 经典布局: %v", err)
 	}
@@ -185,8 +184,8 @@ func TestBiliWatchImmersiveToggleAndDockHide(t *testing.T) {
 	if a.biliImmersiveWatch() {
 		t.Fatalf("expected classic layout restored")
 	}
-	if _, ok := tt.Access("首页"); !ok {
-		t.Fatalf("expected left dock restored in classic mode")
+	if _, ok := tt.Access("首页"); ok {
+		t.Fatal("the browsing dock should stay hidden during playback")
 	}
 	// Classic has no 详情: the panel left on it falls back to 评论, under the UP card.
 	if a.bili.player.drawerTab != biliDrawerTabComments {

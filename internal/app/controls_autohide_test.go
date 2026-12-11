@@ -251,6 +251,7 @@ func TestControlsStayWithImmersiveOff(t *testing.T) {
 	p.list[0].v.Duration = 60 * time.Second
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	tt := newTester(a)
 	if err := tt.Click("设置"); err != nil {
 		t.Fatal(err)
@@ -306,6 +307,7 @@ func TestClearScreenPurePictureAndSetting(t *testing.T) {
 	p.list[1].v.Desc = "纯画面第二条"
 	a := withRoots(&app{pages: []*page{p}})
 	a.loadSettings(file)
+	a.mode = modeDouyin
 	a.keepOverlay = true // even with 沉浸播放 off, 清屏模式 must hide overlays
 	tt := newTester(a)
 

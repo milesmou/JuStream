@@ -607,7 +607,7 @@ func TestCommentListLoadsMoreOnScroll(t *testing.T) {
 	if len(sh.items) != 25 || sh.items[24].ID != "next" {
 		t.Fatalf("next page was not appended: %v", sh.items)
 	}
-	if after, ok := tt.Find("评论第 23 条"); !ok || before.Y != after.Y {
+	if after, ok := tt.Find("评论第 23 条"); !ok || before.Y-after.Y > 0.01 || after.Y-before.Y > 0.01 {
 		t.Fatalf("last comment moved when the next page arrived: before %+v, after %+v", before, after)
 	}
 	select {

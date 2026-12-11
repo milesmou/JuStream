@@ -200,6 +200,9 @@ func (s *splitAudio) syncLocked(l *Live, v time.Duration) {
 
 func (s *splitAudio) syncVideoLocked(l *Live, v, vDur time.Duration, vEnded, vBuffering bool, now time.Time) {
 	if s.p == nil {
+		if s.split == nil {
+			return
+		}
 		s.dec = &splitDecoder{split: s.split, base: s.base}
 		s.p = audio.NewPlayer(s.dec)
 		s.p.SetPreservesPitch(true)

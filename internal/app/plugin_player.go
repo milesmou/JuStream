@@ -2956,23 +2956,22 @@ func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPl
 		statusTxt = pluginLoadingVideoStatus
 	}
 	if statusTxt != "" {
-		label := tl(statusTxt)
 		if pl.pl.vp != nil && pl.pl.vp.Err() == nil && pl.switchingLineKey != "" {
 			ui.Row(c.Key(prefix+"-player-switching")).Absolute().Top(14).Right(14).Padding(7, 12).Radius(8).Gap(7).AlignItems(ui.Center).
 				Background(ui.RGBA(0, 0, 0, 0.66)).PassThrough().ZIndex(13).Children(func() {
 				if dongpian {
-					ui.Spinner(c).Size(14, 14).TextColor(white).Label(label).PassThrough()
+					ui.Spinner(c).Size(14, 14).TextColor(white).Label(tl(statusTxt)).PassThrough()
 				}
-				ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(white).AccessHidden(dongpian).PassThrough()
+				ui.Text(c, tl(statusTxt)).FontSize(12).FontWeight(600).TextColor(white).AccessHidden(dongpian).PassThrough()
 			})
 		} else {
 			ui.Column(c.Key(prefix + "-player-loading")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().PassThrough().ZIndex(13).Children(func() {
 				ui.Row(c).Padding(10, 16).Radius(10).Gap(9).AlignItems(ui.Center).
 					Background(ui.RGBA(0, 0, 0, 0.62)).PassThrough().Children(func() {
 					if dongpian {
-						ui.Spinner(c).Size(18, 18).TextColor(white).Label(label).PassThrough()
+						ui.Spinner(c).Size(18, 18).TextColor(white).Label(tl(statusTxt)).PassThrough()
 					}
-					ui.Text(c, label).FontSize(13).TextColor(white).AccessHidden(dongpian).PassThrough()
+					ui.Text(c, tl(statusTxt)).FontSize(13).TextColor(white).AccessHidden(dongpian).PassThrough()
 				})
 			})
 		}

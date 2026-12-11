@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -144,7 +145,7 @@ func TestQRLoginVerifiesThenSavesSession(t *testing.T) {
 		t.Fatal("not logged in after confirm")
 	}
 	info, err := os.Stat(s.sessionPath)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("session file %v, %v", info, err)
 	}
 	raw, _ := os.ReadFile(s.sessionPath)
@@ -176,7 +177,7 @@ func TestCompleteCookieLoginVerifiesThenSavesSession(t *testing.T) {
 		t.Fatalf("complete = %+v, %v; logged in=%v, profile calls=%d", acc, err, s.LoggedIn(), f.count(profilePath))
 	}
 	info, err := os.Stat(s.sessionPath)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Fatalf("session file: %v, %v", info, err)
 	}
 	raw, err := os.ReadFile(s.sessionPath)

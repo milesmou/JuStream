@@ -819,8 +819,8 @@ func TestPluginDongpianIdentityLazyInitAndSchemeBVODGroup(t *testing.T) {
 	if paletteFor(true, dpMode).accent != wantAccent || paletteFor(false, dpMode).accent != wantAccent {
 		t.Fatal("paletteFor(dongpian) did not apply indigo-violet accent (#6366F1)")
 	}
-	if modeGroupOf(dpMode) != modeGroupVOD || !strings.HasSuffix(modeKeyName(dpMode), "4") {
-		t.Fatalf("dongpian group=%v key=%q, want modeGroupVOD and suffix 4", modeGroupOf(dpMode), modeKeyName(dpMode))
+	if modeGroupOf(dpMode) != modeGroupVOD || !strings.HasSuffix(modeKeyName(dpMode), "3") {
+		t.Fatalf("dongpian group=%v key=%q, want modeGroupVOD and suffix 3", modeGroupOf(dpMode), modeKeyName(dpMode))
 	}
 
 	env := newPluginTestEnv(t)
@@ -1021,6 +1021,30 @@ func TestPluginDongpianPlayerChunkedEpisodesLineSwitchingVariantsAndHistory(t *t
 	env.tt.Frame()
 	if !env.tt.HasText("继续观看") {
 		t.Fatalf("expected 继续观看 rail on home: %q", env.tt.Texts())
+	}
+}
+
+func TestRelaunchResumesThePlayingVideo(t *testing.T) {
+	env := newPluginTestEnv(t)
+	p := env.a.ensurePlugin("dongpian")
+	env.a.switchMode(pluginMode("dongpian"))
+	env.a.pluginOpenCardFor(p, plugin.CatalogCard{ID: "av_fanren_s1", Title: "凡人修仙传"})
+	env.wait(t, "playing episode", func() bool {
+		return p.player != nil && p.player.pl.vp != nil && !p.player.loading
+	})
+	env.lastVideo().setPos(95 * time.Second)
+	args := env.a.resumeArgs([]string{"--other", resumeFlag + "dongpian:stale"})
+	if want := []string{"--other", resumeFlag + "dongpian:av_fanren_s1"}; !slices.Equal(args, want) {
+		t.Fatalf("relaunch args = %q, want %q", args, want)
+	}
+	env.a.switchMode(modeDouyin)
+	env.a.openHubLog()
+	env.a.resumeLaunch(args)
+	env.wait(t, "reopened episode", func() bool {
+		return env.a.mode == pluginMode("dongpian") && p.player != nil && p.player.pl.vp != nil && !p.player.loading
+	})
+	if got := env.lastVideo().Position(); got != 95*time.Second {
+		t.Fatalf("relaunch position = %v, want 1m35s", got)
 	}
 }
 
@@ -1393,6 +1417,7 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 		t.Fatal(err)
 	}
 	mdpBytes := zipBuf.Bytes()
+	dongpianBundle := buildTestDongpianMDP(t, "0.1.2")
 
 	var srvURL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1403,6 +1428,8 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 		case "/cinehub.mdp":
 			w.Header().Set("Content-Type", "application/zip")
 			_, _ = w.Write(mdpBytes)
+		case "/dongpian.mdp":
+			_, _ = w.Write(dongpianBundle)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1420,6 +1447,13 @@ export async function browseCatalog(_q: { query?: string }) { return { cards: []
 		posted: make(chan func(), 64),
 	})
 	a.loadSettings(settingsPath)
+	a.pluginMarketSeeded = true
+	a.pluginMarketItems = plugin.SeedMarketItems()
+	for i := range a.pluginMarketItems {
+		if a.pluginMarketItems[i].ID == "dongpian" {
+			a.pluginMarketItems[i].DownloadURL = srvURL + "/dongpian.mdp"
+		}
+	}
 	t.Cleanup(func() {
 		a.pluginsClose()
 		if a.pluginReg != nil {

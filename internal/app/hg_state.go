@@ -221,11 +221,12 @@ type hgApp struct {
 	discPages   map[string]*hgSeriesList
 
 	// 刷剧 (hg_feed.go)
-	feed     []hg.Series
-	feedIdx  int
-	feedSeen map[string]bool
-	feedNav  time.Time  // the last move to another drama
-	feedFrom hgRootKind // where Back from 刷剧 goes
+	feed               []hg.Series
+	feedIdx            int
+	feedSeen           map[string]bool
+	feedNav            time.Time  // the last move to another drama
+	feedFrom           hgRootKind // where Back from 刷剧 goes
+	feedAdvancePending bool
 
 	// Rank
 	rankContent  string
@@ -452,6 +453,9 @@ func (a *app) hgPop() {
 	}
 	last := a.hg.stack[len(a.hg.stack)-1]
 	leftFeed := last.kind == hgPagePlayer && a.hg.player != nil && a.hg.player.feed
+	if leftFeed {
+		a.hg.feedAdvancePending = false
+	}
 	if last.kind == hgPagePlayer {
 		a.hgStopPlayer()
 	}
@@ -476,6 +480,7 @@ func (a *app) hgPop() {
 
 func (a *app) hgSelectRoot(r hgRootKind) {
 	h := a.ensureHG()
+	h.feedAdvancePending = false
 	h.trackWaterfall = a.hgTrackWaterfallValue()
 	a.hgCheckAuth()
 	if h.player != nil {
@@ -705,6 +710,12 @@ func (a *app) hgLoadDiscover(channel string, reset bool) {
 				return
 			}
 			l.loading = false
+			defer func() {
+				if a.hg == h && h.feedAdvancePending && h.root == hgRootFeed && h.player != nil && h.player.feed &&
+					slices.Contains(a.hgFeedChannels(), channel) {
+					a.hgFeedStep(1)
+				}
+			}()
 			if err != nil {
 				l.err = hg.ClassifyError(err)
 				if bgRefresh {

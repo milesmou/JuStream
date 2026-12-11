@@ -110,7 +110,7 @@ func (a apiClient) do(method, path string, in, out any) {
 
 func TestTVBoxSubscriptionToPlayback(t *testing.T) {
 	srv := fakeTVBox(t, 2)
-	c, err := Start(t.TempDir(), t.TempDir(), Config{})
+	c, err := Start(t.TempDir(), t.TempDir(), Config{ConfigDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +452,7 @@ func TestTVBoxSearchGuidesMissingAndroidSourceEngine(t *testing.T) {
 }
 
 func TestTVBoxLiveCustomUserAgent(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	configDir := t.TempDir()
 	var mu sync.Mutex
 	wantUA := "AptvPlayer/1.4.10"
 	playlistHits := 0
@@ -493,7 +493,7 @@ func TestTVBoxLiveCustomUserAgent(t *testing.T) {
 	defer srv.Close()
 	base = srv.URL
 
-	c, err := Start(t.TempDir(), t.TempDir(), Config{EnableRemoteWeb: true})
+	c, err := Start(t.TempDir(), t.TempDir(), Config{EnableRemoteWeb: true, ConfigDir: configDir})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -355,72 +355,16 @@ func waitYTPost(t *testing.T, a *app, tt *ui.Tester, cond func() bool) {
 	t.Fatal("timed out waiting for YouTube async state")
 }
 
-func TestYTModeSwitchLazyInitAndPersistence(t *testing.T) {
+func TestRetiredYouTubeStaysInactive(t *testing.T) {
 	t.Parallel()
-	initCalls := 0
-	svc := &stubYTService{
-		homeFn: func(context.Context, string) (yt.FeedPage, error) {
-			return yt.FeedPage{
-				Items: []yt.Video{{
-					ID:           "M7lc1UVf-VE",
-					Title:        "YouTube Developers Live",
-					Author:       "Google for Developers",
-					ChannelID:    "UC_x5XG1OV2P6uZZ5FSM9Ttw",
-					DurationText: "22:16",
-					ViewText:     "100万次观看",
-				}},
-			}, nil
-		},
+	a := settingsApp(t, `{"mode":"youtube"}`)
+	if a.mode == modeYouTube || a.yt != nil {
+		t.Fatalf("retired saved mode activated YouTube: mode=%v yt=%v", a.mode, a.yt)
 	}
-	dir := t.TempDir()
-	settingsPath := filepath.Join(dir, "settings.json")
-	a := withRoots(&app{
-		pages:        []*page{stub("推荐", 1)},
-		posted:       make(chan func(), 64),
-		settingsFile: settingsPath,
-		volume:       1,
-		newYTService: func(yt.Config) yt.Service {
-			initCalls++
-			return svc
-		},
-	})
-	tt := newTester(a)
-	t.Cleanup(func() { a.ytClose() })
-
-	tt.Frame()
-	if a.yt != nil || initCalls != 0 {
-		t.Fatalf("expected lazy YT init in Douyin mode, got yt=%v calls=%d", a.yt, initCalls)
-	}
-
-	// Cmd+3 enters Video Community (MyBili), pressing Cmd+3 again flips to MyYouTube.
-	tt.Key(ui.Cmd, ui.Key3)
-	tt.Frame()
-	tt.Key(ui.Cmd, ui.Key3)
-	waitYTPost(t, a, tt, func() bool {
-		return a.yt != nil && a.yt.home.loaded && len(a.yt.home.items) == 1
-	})
-	if a.mode != modeYouTube || a.windowTitle() != "YouTube" || a.brandLogo() != youtubeLogo {
-		t.Fatalf("mode=%v title=%q logo=%v", a.mode, a.windowTitle(), a.brandLogo())
-	}
-	if p := paletteFor(true, modeYouTube); p.accent != youtubeAccent {
-		t.Fatalf("modeYouTube dark accent = %v, want %v", p.accent, youtubeAccent)
-	}
-	if p := paletteFor(false, modeYouTube); p.accent != youtubeAccent {
-		t.Fatalf("modeYouTube light accent = %v, want %v", p.accent, youtubeAccent)
-	}
-	if initCalls != 1 {
-		t.Fatalf("initCalls = %d, want 1", initCalls)
-	}
-	if !tt.HasText("YouTube Developers Live") {
-		t.Fatalf("expected home video card rendered, texts=%q", tt.Texts())
-	}
-
-	flushTestSettings(t, a)
-	// Verify persistence of mode="youtube".
-	a2 := &app{}
-	a2.loadSettings(settingsPath)
-	if a2.mode != modeYouTube {
-		t.Fatalf("reloaded mode = %v, want modeYouTube", a2.mode)
+	current := a.mode
+	a.switchMode(modeYouTube)
+	if a.mode != current || a.yt != nil {
+		t.Fatalf("explicit switch activated the retired mode: mode=%v yt=%v", a.mode, a.yt)
 	}
 }
 
@@ -1635,28 +1579,5 @@ func TestYTPreRollWaitCountsDown(t *testing.T) {
 	waitYTPost(t, a, tt, func() bool { return a.yt.player.pl.vp != nil && !a.yt.player.loading })
 	if tt.HasText("前贴片广告已跳过，YouTube 要求再等 12 秒才给正片") {
 		t.Fatal("the countdown should go once the video plays")
-	}
-}
-
-// A relaunch for an update opens the video that was playing again, where it
-// was (#131).
-func TestRelaunchResumesThePlayingVideo(t *testing.T) {
-	t.Parallel()
-	file := filepath.Join(t.TempDir(), "settings.json")
-	a, tt, opened := ytPlayerHarness(t, file, nil, nil)
-	ytOpenAndWait(t, a, tt, "watching")
-	opened.at(0).Seek(95 * time.Second)
-
-	args := a.resumeArgs([]string{"--other", resumeFlag + "youtube:stale"})
-	if want := []string{"--other", resumeFlag + "youtube:watching"}; !slices.Equal(args, want) {
-		t.Fatalf("relaunch args = %q, want %q", args, want)
-	}
-	flushTestSettings(t, a)
-
-	b, tt2, _ := ytPlayerHarness(t, file, nil, nil)
-	b.resumeLaunch(args)
-	waitYTPost(t, b, tt2, func() bool { yp := b.yt.player; return yp != nil && yp.pl.vp != nil && !yp.loading })
-	if yp := b.yt.player; yp.video.ID != "watching" || yp.resume != 95*time.Second {
-		t.Fatalf("relaunch opened %q at %v, want watching at 1m35s", yp.video.ID, yp.resume)
 	}
 }

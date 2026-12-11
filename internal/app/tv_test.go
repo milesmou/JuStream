@@ -2823,7 +2823,7 @@ func tvClickScrolled(t *testing.T, a *app, tt *ui.Tester, label string) {
 		if msg := err.Error(); !strings.Contains(msg, "outside the window") && !strings.Contains(msg, "no visible area") {
 			t.Fatal(err)
 		}
-		tt.Scroll(550, 200, 0, 80)
+		tt.Scroll(620, 360, 0, 80)
 		tt.Advance(100 * time.Millisecond)
 		tvFrames(a, tt, 1)
 	}
@@ -3121,6 +3121,7 @@ func TestTVExplainErrWindowsWinsock(t *testing.T) {
 
 func TestTVManualExternalPlayerFailureKeepsPlaying(t *testing.T) {
 	svc := newFakeTVService()
+	svc.play.Headers = nil
 	a, tt, opened := newTVTestApp(t, svc)
 	launchAttempted := make(chan struct{}, 1)
 	a.launchExternalPlayer = func(_ tvbox.ExternalPlayer, _, _ string, _ map[string]string) error {

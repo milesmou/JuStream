@@ -40,15 +40,15 @@ class ModePickerTest {
             }
         }
 
-        assertEquals(listOf(Mode.RENREN, Mode.TVBOX, Mode.DONGPIAN), ModeGroup.VOD_DRAMA.modes)
+        assertEquals(listOf(Mode.RENREN, Mode.DONGPIAN, Mode.TVBOX), ModeGroup.VOD_DRAMA.modes)
         assertEquals(Mode.TIKTOK, ModeGroup.SHORT_VIDEO.siblingOf(Mode.DOUYIN))
         assertEquals(Mode.DOUYIN, ModeGroup.SHORT_VIDEO.siblingOf(Mode.TIKTOK))
         assertEquals(Mode.YOUTUBE, ModeGroup.VIDEO_COMMUNITY.siblingOf(Mode.BILI))
         assertEquals(Mode.BILI, ModeGroup.VIDEO_COMMUNITY.siblingOf(Mode.YOUTUBE))
-        assertEquals(Mode.TVBOX, ModeGroup.VOD_DRAMA.siblingOf(Mode.RENREN))
-        assertEquals(Mode.DONGPIAN, ModeGroup.VOD_DRAMA.siblingOf(Mode.TVBOX))
-        assertEquals(Mode.RENREN, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN))
-        assertEquals(listOf(Mode.TVBOX, Mode.DONGPIAN), ModeGroup.VOD_DRAMA.siblingsOf(Mode.RENREN))
+        assertEquals(Mode.DONGPIAN, ModeGroup.VOD_DRAMA.siblingOf(Mode.RENREN))
+        assertEquals(Mode.RENREN, ModeGroup.VOD_DRAMA.siblingOf(Mode.TVBOX))
+        assertEquals(Mode.TVBOX, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN))
+        assertEquals(listOf(Mode.DONGPIAN, Mode.TVBOX), ModeGroup.VOD_DRAMA.siblingsOf(Mode.RENREN))
         assertEquals(listOf(Mode.RENREN, Mode.DONGPIAN), ModeGroup.VOD_DRAMA.siblingsOf(Mode.TVBOX))
         assertEquals(listOf(Mode.RENREN, Mode.TVBOX), ModeGroup.VOD_DRAMA.siblingsOf(Mode.DONGPIAN))
         assertEquals(Mode.XIMALAYA, ModeGroup.READ_LISTEN.siblingOf(Mode.FANQIE))
@@ -73,6 +73,7 @@ class ModePickerTest {
             val rows = modePickerRows(modes, available)
             assertEquals("viewport=$viewportWidth", 3, rows.size)
             assertEquals("viewport=$viewportWidth row0", 4, rows[0].size)
+            assertEquals("viewport=$viewportWidth first row order", listOf(Mode.HONGGUO, Mode.BILI, Mode.RENREN, Mode.DONGPIAN), rows[0])
             assertEquals("viewport=$viewportWidth row1", 4, rows[1].size)
             assertEquals("viewport=$viewportWidth row2", 1, rows[2].size)
             assertEquals("viewport=$viewportWidth flatten", modes, rows.flatten())
@@ -214,18 +215,18 @@ class ModePickerTest {
 
         assertEquals(ModeGroup.VOD_DRAMA, ModeGroup.of(nova, modeInfos))
         assertEquals(
-            listOf(Mode.RENREN, Mode.TVBOX, Mode.DONGPIAN, nova),
+            listOf(Mode.RENREN, Mode.DONGPIAN, Mode.TVBOX, nova),
             ModeGroup.VOD_DRAMA.modes(modeInfos),
         )
         assertEquals(nova, modePickerInitialFocusMode(modePickerVisibleModes(modeInfos = modeInfos), nova))
 
         // Sibling cycling across all 4 modes in VOD_DRAMA.
-        assertEquals(Mode.TVBOX, ModeGroup.VOD_DRAMA.siblingOf(Mode.RENREN, modeInfos = modeInfos))
-        assertEquals(Mode.DONGPIAN, ModeGroup.VOD_DRAMA.siblingOf(Mode.TVBOX, modeInfos = modeInfos))
-        assertEquals(nova, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN, modeInfos = modeInfos))
+        assertEquals(Mode.DONGPIAN, ModeGroup.VOD_DRAMA.siblingOf(Mode.RENREN, modeInfos = modeInfos))
+        assertEquals(Mode.TVBOX, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN, modeInfos = modeInfos))
+        assertEquals(nova, ModeGroup.VOD_DRAMA.siblingOf(Mode.TVBOX, modeInfos = modeInfos))
         assertEquals(Mode.RENREN, ModeGroup.VOD_DRAMA.siblingOf(nova, modeInfos = modeInfos))
         assertEquals(
-            listOf(Mode.RENREN, Mode.TVBOX, Mode.DONGPIAN),
+            listOf(Mode.RENREN, Mode.DONGPIAN, Mode.TVBOX),
             ModeGroup.VOD_DRAMA.siblingsOf(nova, modeInfos = modeInfos),
         )
 
@@ -238,10 +239,10 @@ class ModePickerTest {
         // Hiding novavod removes it from visible siblings and falls back remembered primaryMode cleanly.
         val hiddenNova = setOf(nova)
         assertEquals(
-            listOf(Mode.RENREN, Mode.TVBOX, Mode.DONGPIAN),
+            listOf(Mode.RENREN, Mode.DONGPIAN, Mode.TVBOX),
             ModeGroup.VOD_DRAMA.visibleModes(hiddenNova, modeInfos),
         )
-        assertEquals(Mode.RENREN, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN, hiddenNova, modeInfos))
+        assertEquals(Mode.TVBOX, ModeGroup.VOD_DRAMA.siblingOf(Mode.DONGPIAN, hiddenNova, modeInfos))
         assertEquals(
             Mode.RENREN,
             coldDecoded.primaryMode(ModeGroup.VOD_DRAMA, currentMode = Mode.HONGGUO, hidden = hiddenNova, modeInfos = modeInfos),
