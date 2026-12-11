@@ -730,7 +730,7 @@ type pluginTestEnv struct {
 	videos  []*fakePluginClockVideo
 }
 
-func pluginTestTempDir(t *testing.T) string {
+func retryTempDir(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "profile")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -752,7 +752,7 @@ func pluginTestTempDir(t *testing.T) string {
 
 func newPluginTestEnv(t *testing.T) *pluginTestEnv {
 	t.Helper()
-	dir := pluginTestTempDir(t)
+	dir := retryTempDir(t)
 	env := &pluginTestEnv{}
 	a := withRoots(&app{
 		pages:        []*page{stub("推荐", 1)},
@@ -1389,7 +1389,7 @@ func TestMultiPluginCapabilityDrivenDockIsolationHubAndBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dstDir := pluginTestTempDir(t)
+	dstDir := retryTempDir(t)
 	dst := settingsApp(t, `{}`)
 	t.Cleanup(func() { closeTestApp(dst) })
 	dst.settingsFile = filepath.Join(dstDir, "settings.json")

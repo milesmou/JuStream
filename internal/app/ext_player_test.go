@@ -510,12 +510,12 @@ func TestRRHandoffHandsTheEpisodeWithItsHeaders(t *testing.T) {
 // 设置 → 通用's 清空, and the settings forget it.
 func TestExtPlayerClearDropsTheProgramPickedByHand(t *testing.T) {
 	t.Parallel()
-	bin := filepath.Join(t.TempDir(), "mpvnet.exe")
+	bin := filepath.Join(retryTempDir(t), "mpvnet.exe")
 	if err := os.WriteFile(bin, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 16)})
-	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
+	a.loadSettings(filepath.Join(retryTempDir(t), "settings.json"))
 	a.ext.id, a.ext.path = tvbox.CustomPlayerID, bin // as 选择程序 leaves them
 	tt := newTester(a)
 	a.openSettings(settingsWatch)
