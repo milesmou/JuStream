@@ -134,7 +134,7 @@ func (a *app) probeDongpianFallback(p *pluginApp, pl *pluginPlayer) bool {
 	pl.loading = true
 	pl.loadGen++
 	gen := pl.loadGen
-	pl.status = "正在探测备用线路…"
+	pl.status = pluginSelectingLineStatus
 	opts := media.StreamOptions{Client: p.inst.MediaClient(), Headers: pl.stream.Headers}
 	skipURL := pl.stream.StreamURL
 	go func() {

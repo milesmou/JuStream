@@ -775,6 +775,17 @@ func (e *pluginTestEnv) wait(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s; texts=%q", what, e.tt.Texts())
 }
 
+func (e *pluginTestEnv) openLineMenu(t *testing.T) {
+	t.Helper()
+	e.tt.Move(460, 360)
+	e.tt.Frame()
+	e.tt.Advance(250 * time.Millisecond)
+	if err := e.tt.Click("切换线路"); err != nil {
+		t.Fatal(err)
+	}
+	e.tt.Frame()
+}
+
 func (e *pluginTestEnv) lastVideo() *fakePluginClockVideo {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -965,6 +976,7 @@ func TestPluginDongpianPlayerChunkedEpisodesLineSwitchingVariantsAndHistory(t *t
 	}
 
 	env.lastVideo().setPos(42 * time.Second)
+	env.openLineMenu(t)
 	if err := env.tt.Click("专享4K-Y"); err != nil {
 		t.Fatal(err)
 	}
@@ -1629,6 +1641,7 @@ func TestPluginLineActiveDisambiguationAndDirectSwitchDanmaku(t *testing.T) {
 		t.Fatal("expected danmaku unloaded while dmOff=true")
 	}
 	env.a.dmOff = false
+	env.openLineMenu(t)
 	if err := env.tt.Click("魔都资源"); err != nil {
 		t.Fatal(err)
 	}
@@ -1845,9 +1858,23 @@ func (g *gatedFastPlayPlugin) ResolveLine(_ context.Context, ticket string) (plu
 	}, nil
 }
 
-func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *testing.T) {
+func TestPluginFastFirstPageStartupSeamlessLineSwitchAndLineMenu(t *testing.T) {
 	t.Parallel()
 	env := newPluginTestEnv(t)
+	openGate := make(chan struct{})
+	allowOpen := sync.OnceFunc(func() { close(openGate) })
+	defer allowOpen()
+	openStream := env.a.openPluginStream
+	env.a.openPluginStream = func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error) {
+		if strings.Contains(rawURL, "/4k/") {
+			select {
+			case <-openGate:
+			case <-ctx.Done():
+				return players{}, ctx.Err()
+			}
+		}
+		return openStream(ctx, rawURL, opts, native)
+	}
 	gated := &gatedFastPlayPlugin{
 		detailGate:  make(chan struct{}),
 		fullEpGate:  make(chan struct{}),
@@ -1880,6 +1907,7 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *test
 
 	firstVP := pl.pl.vp
 	env.lastVideo().setPos(30 * time.Second)
+	env.openLineMenu(t)
 	if err := env.tt.Click("专享4K-Y"); err != nil {
 		t.Fatal(err)
 	}
@@ -1888,11 +1916,17 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *test
 		t.Fatal("expected current video player to stay alive during in-flight line resolution (no black flash)")
 	}
 	if !pluginIsLineSelected(pl, pl.lines[1]) {
-		t.Fatal("expected clicked line pill 专享4K-Y to highlight immediately while switching")
+		t.Fatal("expected 专享4K-Y to be selected immediately while switching")
+	}
+	if !env.tt.HasText(pluginSelectingLineStatus) || env.tt.HasText(pluginLoadingVideoStatus) {
+		t.Fatal("expected the line selection status while the ticket is being resolved")
 	}
 	env.lastVideo().setPos(33 * time.Second)
 	close(gated.resolveGate)
-	gated.resolveGate = nil
+	env.wait(t, "video loading after the line resolves", func() bool {
+		return pl.loading && env.tt.HasText(pluginLoadingVideoStatus)
+	})
+	allowOpen()
 	env.wait(t, "switched seamlessly to 专享4K-Y", func() bool {
 		return !pl.loading && pl.stream.ProviderID == "bytevod-lv5"
 	})
@@ -1907,6 +1941,7 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *test
 	}
 
 	activeVP := pl.pl.vp
+	env.openLineMenu(t)
 	if err := env.tt.Click("1080P-官方R"); err != nil {
 		t.Fatal(err)
 	}
@@ -1920,6 +1955,7 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *test
 	gated.mu.Lock()
 	rlBefore := gated.resolveLine
 	gated.mu.Unlock()
+	env.openLineMenu(t)
 	if err := env.tt.Click("1080P-官方S"); err != nil {
 		t.Fatal(err)
 	}
@@ -1933,24 +1969,72 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndInlineLineExpand(t *test
 		t.Fatalf("expected cached official line switch to do 0 ResolveLine calls, got %d -> %d", rlBefore, rlAfter)
 	}
 
+	env.lastVideo().setPos(41 * time.Second)
+	env.tt.Frame()
+	if env.tt.HasText(pluginLoadingVideoStatus) {
+		t.Fatal("expected video loading to clear as soon as the playback clock advances")
+	}
+	env.tt.Advance(pluginVideoStallAfter + time.Millisecond)
+	env.tt.Frame()
+	if !env.tt.HasText(pluginLoadingVideoStatus) || env.tt.HasText(pluginSelectingLineStatus) {
+		t.Fatal("expected a stalled clock on the current line to show video loading")
+	}
+	env.lastVideo().setPos(42 * time.Second)
+	env.tt.Frame()
+	if env.tt.HasText(pluginLoadingVideoStatus) {
+		t.Fatal("expected video loading to clear after playback resumes")
+	}
+
 	env.tt.Advance(5 * time.Second)
 	env.tt.Frame()
-	if env.tt.HasText("备用源15") {
-		t.Fatal("expected line #15 hidden before expanding")
+	if env.tt.HasText("播放线路") || env.tt.HasText("全部 15 条线路") || env.tt.HasText("专享4K-Y") {
+		t.Fatalf("unexpected inline line controls: %q", env.tt.Texts())
 	}
-	if err := env.tt.Click("全部 15 条线路"); err != nil {
+	if _, ok := env.tt.Find("弹幕开关"); ok {
+		t.Fatal("unexpected duplicate danmaku switch below the player")
+	}
+	if env.tt.HasText(fmt.Sprintf("已装填 %d 条弹幕", len(pl.danmaku))) || env.tt.HasText("正在装填弹幕…") {
+		t.Fatal("unexpected danmaku status below the player")
+	}
+	env.openLineMenu(t)
+	checked := chapterRadioStates(env.tt)
+	if len(checked) != 15 || !checked["1080P-官方S"] || checked["专享4K-Y"] {
+		t.Fatalf("line menu selection = %v, want all 15 lines with only 1080P-官方S selected", checked)
+	}
+	menuItem, ok := env.tt.Find("专享4K-Y")
+	if !ok {
+		t.Fatal("expected the line menu to be visible")
+	}
+	env.tt.Scroll(menuItem.X+menuItem.W/2, menuItem.Y+menuItem.H/2, 0, 720)
+	env.tt.Frame()
+	if err := env.tt.Click("备用源15"); err != nil {
 		t.Fatal(err)
 	}
-	env.tt.Frame()
-	if !env.tt.HasText("备用源15") || !env.tt.HasText("收起线路") {
-		t.Fatalf("inline line expansion missing 备用源15 or 收起线路: %q", env.tt.Texts())
+	env.wait(t, "switched to the last line", func() bool {
+		return !pl.loading && pl.activeLineLabel() == "备用源15"
+	})
+	env.openLineMenu(t)
+	if checked := chapterRadioStates(env.tt); !checked["备用源15"] || checked["1080P-官方S"] {
+		t.Fatalf("line menu selection after switching = %v, want 备用源15", checked)
 	}
-	if err := env.tt.Click("收起线路"); err != nil {
+
+	pl.lineOpen = false
+	pl.drawerOpen = false
+	pl.errMsg = "线路不可用"
+	env.tt.SetSize(700, 620)
+	env.tt.Frame()
+	if _, ok := env.tt.Find("切换侧栏"); !ok {
+		t.Fatal("expected the sidebar toggle to remain in the compact control bar")
+	}
+	if err := env.tt.Click("关闭弹幕"); err != nil {
 		t.Fatal(err)
 	}
-	env.tt.Frame()
-	if env.tt.HasText("备用源15") {
-		t.Fatal("expected line #15 collapsed after clicking 收起线路")
+	if !env.a.dmOff {
+		t.Fatal("expected the danmaku button in the compact control bar to turn danmaku off")
+	}
+	env.openLineMenu(t)
+	if !pl.lineOpen || len(chapterRadioStates(env.tt)) != 15 || env.tt.HasText("切换备用线路") {
+		t.Fatal("expected only the toolbar line picker to be available over the playback error")
 	}
 }
 

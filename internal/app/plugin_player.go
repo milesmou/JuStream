@@ -31,6 +31,9 @@ const (
 	pluginPlayerSaveEvery         = 5 * time.Second
 	pluginResolvedLineTTL         = 50 * time.Second
 	pluginLiveOpenAttemptTimeout  = 12 * time.Second
+	pluginVideoStallAfter         = 750 * time.Millisecond
+	pluginSelectingLineStatus     = "正在选择线路…"
+	pluginLoadingVideoStatus      = "正在加载视频…"
 )
 
 var (
@@ -70,6 +73,12 @@ var pluginPlayerSpeeds = []float64{2, 1.5, 1.25, 1, 0.75, 0.5}
 type cachedPluginLine struct {
 	line       plugin.LineOption
 	resolvedAt time.Time
+}
+
+type pluginVideoProgress struct {
+	position time.Duration
+	since    time.Time
+	waiting  bool
 }
 
 type pluginPlayer struct {
@@ -112,12 +121,14 @@ type pluginPlayer struct {
 	seekTo           time.Duration
 	seeking          bool
 	seekWait         seekWait
+	videoProgress    pluginVideoProgress
 	finished         bool
 	dragging         bool
 	dragAt           float32
 
 	hud            hgStageHUD
 	lineOpen       bool
+	lineReveal     bool
 	speedOpen      bool
 	volumeOpen     bool
 	subtitleOpen   bool
@@ -668,6 +679,7 @@ func (pl *pluginPlayer) pauseMedia() {
 	if pl == nil || pl.pl.vp == nil {
 		return
 	}
+	pl.videoProgress = pluginVideoProgress{}
 	pl.pl.vp.Pause()
 	if pl.pl.live != nil {
 		pl.pl.live.Pause()
@@ -1415,6 +1427,14 @@ func pluginMatchEpisodeIndex(eps []plugin.EpisodeItem, wantToken string, wantNum
 	return 0
 }
 
+func (a *app) postPluginPlaybackStatus(p *pluginApp, pl *pluginPlayer, generation int, status string) {
+	a.post(func() {
+		if a.pluginAlive(p) && p.player == pl && pl.loading && pl.loadGen == generation {
+			pl.status = status
+		}
+	})
+}
+
 func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken, preferredProviderID string, resume time.Duration) {
 	tok := strings.TrimSpace(episodeToken)
 	if p == nil || p.inst == nil || pl == nil || tok == "" {
@@ -1430,6 +1450,10 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 	pl.loadGen++
 	pl.errMsg = ""
 	pl.status = fmt.Sprintf("正在解析 %s 播放线路…", p.displayLabel())
+	dongpian := p.id == "dongpian"
+	if dongpian {
+		pl.status = pluginSelectingLineStatus
+	}
 
 	gen := pl.loadGen
 	pauseOnOpen := a.pauseOnOpen()
@@ -1437,7 +1461,6 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 	native := a.win != nil && media.NativeAvailable
 	isAudioCard := pl.isAudioCard()
 	pref := strings.TrimSpace(preferredProviderID)
-	probeLines := p.id == "dongpian"
 
 	go func() {
 		rctx, rcancel := context.WithTimeout(ctx, pluginRequestTimeout)
@@ -1462,7 +1485,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 					Headers: stream.Headers,
 					Client:  mc,
 				}
-				if probeLines && (pref == "" || strings.EqualFold(pref, "direct")) &&
+				if dongpian && (pref == "" || strings.EqualFold(pref, "direct")) &&
 					slices.ContainsFunc(stream.Lines, func(line plugin.LineOption) bool {
 						return dongpianDirectURL(line) == strings.TrimSpace(stream.StreamURL)
 					}) {
@@ -1470,13 +1493,16 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						applyPluginStreamLine(&stream, line)
 					}
 				}
+				if dongpian {
+					a.postPluginPlaybackStatus(p, pl, gen, pluginLoadingVideoStatus)
+				}
 				mediaPlayers, err = a.openPluginResolvedStream(ctx, stream.StreamURL, stream.URLKind, stream.IsLiveStream(), isAudioCard, opts, native)
 				if err != nil && ctx.Err() == nil && len(stream.Lines) > 0 {
-					a.post(func() {
-						if a.pluginAlive(p) && p.player == pl && pl.loadGen == gen {
-							pl.status = "当前线路打开失败，正在自动切换备用线路…"
-						}
-					})
+					switchStatus := "当前线路打开失败，正在自动切换备用线路…"
+					if dongpian {
+						switchStatus = pluginSelectingLineStatus
+					}
+					a.postPluginPlaybackStatus(p, pl, gen, switchStatus)
 					triedURL := strings.TrimSpace(stream.StreamURL)
 					triedProv := strings.TrimSpace(stream.ProviderID)
 					triedLbl := strings.TrimSpace(stream.Label)
@@ -1485,7 +1511,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						maxAttempts = 6
 					}
 					lines := stream.Lines
-					if probeLines {
+					if dongpian {
 						if line, ok := fastestDongpianLine(ctx, lines, triedURL, opts); ok {
 							idx := slices.IndexFunc(lines, func(candidate plugin.LineOption) bool {
 								return dongpianDirectURL(candidate) == line.URL
@@ -1533,12 +1559,18 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						}
 						candKind := pluginFirstNonEmpty(cand.URLKind, stream.URLKind)
 						candLive := stream.IsLiveStream() || cand.IsLiveStream()
+						if dongpian {
+							a.postPluginPlaybackStatus(p, pl, gen, pluginLoadingVideoStatus)
+						}
 						candPl, cerr := a.openPluginResolvedStream(ctx, cand.URL, candKind, candLive, isAudioCard, opts, native)
 						if cerr == nil {
 							mediaPlayers = candPl
 							err = nil
 							applyPluginStreamLine(&stream, cand)
 							break
+						}
+						if dongpian {
+							a.postPluginPlaybackStatus(p, pl, gen, pluginSelectingLineStatus)
 						}
 					}
 				}
@@ -1587,6 +1619,7 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 				a.toast = "所选线路暂不可用，已自动切换备用线路"
 			}
 			pl.pl = mediaPlayers
+			pl.videoProgress = pluginVideoProgress{waiting: dongpian}
 			pl.errMsg = ""
 			pl.finished = false
 
@@ -1667,6 +1700,10 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 	pl.loadGen++
 	pl.errMsg = ""
 	pl.status = fmt.Sprintf("正在切换 %s…", displayName)
+	dongpian := p.id == "dongpian"
+	if dongpian {
+		pl.status = pluginSelectingLineStatus
+	}
 
 	gen := pl.loadGen
 	pauseOnOpen := a.pauseOnOpen()
@@ -1793,6 +1830,9 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			if rawURL == "" {
 				err = errors.New("未解析到有效视频流地址")
 			} else {
+				if dongpian {
+					a.postPluginPlaybackStatus(p, pl, gen, pluginLoadingVideoStatus)
+				}
 				mediaPlayers, err = a.openPluginResolvedStream(ctx, rawURL, targetKind, targetLive, isAudioCard, media.StreamOptions{Headers: headers, Client: mc}, native)
 			}
 		}
@@ -1847,6 +1887,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 			}
 			pl.pl.close()
 			pl.pl = mediaPlayers
+			pl.videoProgress = pluginVideoProgress{waiting: dongpian}
 
 			pl.stream.StreamURL = rawURL
 			if targetLine.URLKind != "" {
@@ -2216,7 +2257,7 @@ func (a *app) pluginPlayerView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 	}
 
 	inset := pluginPageInset(winW)
-	hasFooterBar := len(pl.lines) > 0 || p.hasCap(plugin.CapDanmaku) || !pl.drawerOpen
+	hasFooterBar := p.id != "dongpian" && (len(pl.lines) > 0 || p.hasCap(plugin.CapDanmaku) || !pl.drawerOpen)
 	watchMain := func() {
 		ui.Column(c.Key(prefix + "-watch-main")).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			a.pluginWatchHeader(c, p, pl)
@@ -2835,10 +2876,29 @@ func (a *app) pluginStageTopOverlay(c *ui.Context, p *pluginApp, pl *pluginPlaye
 	return hovered
 }
 
+func (pl *pluginPlayer) videoIsLoading(now time.Time) bool {
+	if pl.pl.vp == nil || pl.paused || pl.finished || pl.isAudioStage() || pl.isLive() || pl.pl.vp.Err() != nil {
+		pl.videoProgress = pluginVideoProgress{}
+		return false
+	}
+
+	progress := &pl.videoProgress
+	position := pl.at()
+	if progress.since.IsZero() {
+		progress.position, progress.since = position, now
+	} else if position != progress.position {
+		progress.position, progress.since = position, now
+		progress.waiting = false
+	}
+	// Some playback backends hold their last frame without reporting buffering.
+	return progress.waiting || !videoPictureReady(pl.pl.vp) || now.Sub(progress.since) >= pluginVideoStallAfter
+}
+
 func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 	prefix := "pl-" + p.id
+	dongpian := p.id == "dongpian"
 	errMsg := pl.errMsg
-	if errMsg == "" && pl.pl.vp != nil && pl.pl.vp.Err() != nil && !errors.Is(pl.pl.vp.Err(), io.EOF) {
+	if errMsg == "" && (!dongpian || !pl.loading) && pl.pl.vp != nil && pl.pl.vp.Err() != nil && !errors.Is(pl.pl.vp.Err(), io.EOF) {
 		errMsg = pl.pl.vp.Err().Error()
 	}
 	if errMsg == "" && pl.detailErr != "" && pl.pl.vp == nil && !pl.loading {
@@ -2857,7 +2917,7 @@ func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPl
 				if ui.Button(c.Key(prefix+"-err-retry"), tl("重试")).Clicked() {
 					a.pluginRetryPlayback(p, pl)
 				}
-				if len(pl.lines) > 1 {
+				if p.id != "dongpian" && len(pl.lines) > 1 {
 					if ui.Button(c.Key(prefix+"-err-switch-line"), tl("切换备用线路")).Clicked() {
 						picked := false
 						for _, l := range pl.lines {
@@ -2881,12 +2941,21 @@ func (a *app) pluginStageStatusOverlay(c *ui.Context, p *pluginApp, pl *pluginPl
 		})
 		return
 	}
-	if pl.seekWait.spinning(c, pl.pl.vp != nil && !pl.paused && !pl.finished, pl.currentPos()) {
+	seeking := pl.seekWait.spinning(c, pl.pl.vp != nil && !pl.paused && !pl.finished, pl.currentPos())
+	if seeking && !dongpian {
 		seekSpinner(c, prefix+"-seek-wait")
 	}
+	var statusTxt string
 	if pl.loading || (pl.detailLoading && pl.pl.vp == nil) {
 		defStatus := fmt.Sprintf("正在解析 %s 播放线路…", p.displayLabel())
-		statusTxt := pluginFirstNonEmpty(pl.status, defStatus)
+		if dongpian {
+			defStatus = pluginSelectingLineStatus
+		}
+		statusTxt = pluginFirstNonEmpty(pl.status, defStatus)
+	} else if dongpian && (pl.videoIsLoading(c.Now()) || seeking) {
+		statusTxt = pluginLoadingVideoStatus
+	}
+	if statusTxt != "" {
 		if pl.pl.vp != nil && pl.pl.vp.Err() == nil && pl.switchingLineKey != "" {
 			ui.Row(c.Key(prefix+"-player-switching")).Absolute().Top(14).Right(14).Padding(7, 12).Radius(8).
 				Background(ui.RGBA(0, 0, 0, 0.66)).PassThrough().ZIndex(13).Children(func() {
@@ -2927,13 +2996,20 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 	hasNav := pl.canPrev() || pl.canNext()
 	hasLines := len(pl.lines) > 0
 	hasDM := p.hasCap(plugin.CapDanmaku)
+	dongpian := p.id == "dongpian"
+	lineWidth := onOff(hasLines, float32(96), 0)
+	danmakuWidth := onOff(hasDM, float32(36), 0)
+	base := float32(pluginPlayerBarBase)
+	if dongpian {
+		base += 61 + lineWidth + danmakuWidth
+	}
 	winW, _ := a.roomSize(c)
-	fit := a.fitFor(c, pl.pl.vp, w, pluginPlayerBarBase, a.drawerPanel(&pl.drawerOpen, sideW(winW)))
-	show := fitBar(w-fit.width(), pluginPlayerBarBase, []float32{
-		pluginPlayerBarDrawer:     61,
+	fit := a.fitFor(c, pl.pl.vp, w, base, a.drawerPanel(&pl.drawerOpen, sideW(winW)))
+	show := fitBar(w-fit.width(), base, []float32{
+		pluginPlayerBarDrawer:     onOff(dongpian, 0, float32(61)),
 		pluginPlayerBarNav:        onOff(hasNav, float32(70), 0),
-		pluginPlayerBarDanmaku:    onOff(hasDM, float32(36), 0),
-		pluginPlayerBarLine:       onOff(hasLines, float32(96), 0),
+		pluginPlayerBarDanmaku:    onOff(dongpian, 0, danmakuWidth),
+		pluginPlayerBarLine:       onOff(dongpian, 0, lineWidth),
 		pluginPlayerBarSplit:      36,
 		pluginPlayerBarExt:        36,
 		pluginPlayerBarSpeed:      onOff(isLive, float32(0), 49),
@@ -2945,6 +3021,10 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 	col := ui.Column(c.Key(prefix+"-controls")).Absolute().Left(0).Right(0).Bottom(0).
 		Opacity(alpha).Translate(0, (1-alpha)*8).
 		Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.65), 180)
+	if dongpian && hasLines {
+		// Keep the only line picker usable over the playback error overlay.
+		col.ZIndex(15)
+	}
 	if !active {
 		col.PassThrough()
 	}
@@ -2991,7 +3071,7 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 					TextColor(ui.RGBA(255, 255, 255, 0.85)).Margin(0, 6, 0, 4).SingleLine()
 			}
 
-			if hasDM && show[pluginPlayerBarDanmaku] && chip(c.Key(prefix+"-dm"), "弹", !a.dmOff).Label(tl(onOff(a.dmOff, "开启弹幕", "关闭弹幕"))).Clicked() {
+			if hasDM && (dongpian || show[pluginPlayerBarDanmaku]) && chip(c.Key(prefix+"-dm"), "弹", !a.dmOff).Label(tl(onOff(a.dmOff, "开启弹幕", "关闭弹幕"))).Clicked() {
 				a.dmOff = !a.dmOff
 				a.pluginEnsureDanmakuFor(p, pl)
 			}
@@ -3009,7 +3089,7 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 			if show[pluginPlayerBarSubtitle] {
 				a.pluginSubtitleMenu(c, p, pl)
 			}
-			if hasLines && show[pluginPlayerBarLine] {
+			if hasLines && (dongpian || show[pluginPlayerBarLine]) {
 				a.pluginLineMenu(c, p, pl)
 			}
 			if !isLive && show[pluginPlayerBarSpeed] {
@@ -3034,7 +3114,7 @@ func (a *app) pluginControls(c *ui.Context, p *pluginApp, pl *pluginPlayer, at, 
 			if iconButton(c.Key(prefix+"-full"), onOff(full, iconShrink, iconExpand), 16, white, onOff(full, "退出全屏", "全屏")).Clicked() {
 				a.toggleFullScreen()
 			}
-			if show[pluginPlayerBarDrawer] && chip(c.Key(prefix+"-drawer-toggle"), onOff(pl.drawerOpen, "收起栏", "展开栏"), pl.drawerOpen).Label(tl("切换侧栏")).Clicked() {
+			if (dongpian || show[pluginPlayerBarDrawer]) && chip(c.Key(prefix+"-drawer-toggle"), onOff(pl.drawerOpen, "收起栏", "展开栏"), pl.drawerOpen).Label(tl("切换侧栏")).Clicked() {
 				pl.drawerOpen = !pl.drawerOpen
 			}
 		})
@@ -3129,11 +3209,12 @@ func (a *app) pluginLineMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 	if btn.Clicked() {
 		pl.lineOpen = !pl.lineOpen
 		if pl.lineOpen {
+			pl.lineReveal = true
 			pl.speedOpen, pl.volumeOpen, pl.subtitleOpen, pl.dmSettingsOpen = false, false, false, false
 		}
 	}
 	barMenu(c, prefix+"-line-menu", btn, &pl.lineOpen, 196, func() {
-		ui.Scroll(c.Key(prefix + "-line-menu-scroll")).MaxHeight(300).Gap(2).Children(func() {
+		ui.Scroll(c.Key(prefix + "-line-menu-scroll")).MaxHeight(300).Shrink(0).Gap(2).Children(func() {
 			for i, opt := range pl.lines {
 				l := opt
 				active := pluginIsLineSelected(pl, l)
@@ -3141,7 +3222,9 @@ func (a *app) pluginLineMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 				optLbl := pl.lineLabel(l)
 				row := ui.ButtonBase(c.Key(fmt.Sprintf("%s-line-opt:%d:%s", prefix, i, l.ID))).Role(ui.RoleMenuItemRadio).Checked(active).
 					Height(30).PaddingX(10).Radius(7).AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).Label(rawStr(optLbl))
-				if row.Hovered() {
+				if active {
+					row.Background(vid.accent.Alpha(0.16))
+				} else if row.Hovered() || row.FocusVisible() {
 					row.Background(vid.press)
 				}
 				textCol := vid.text
@@ -3154,6 +3237,10 @@ func (a *app) pluginLineMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) {
 					rawText(c, optLbl).FontSize(12.5).FontWeight(onOff(active, 700, 500)).
 						TextColor(textCol).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 				})
+				if active && pl.lineReveal {
+					row.ScrollIntoView()
+					pl.lineReveal = false
+				}
 				if row.Clicked() {
 					pl.lineOpen = false
 					a.pluginSelectLine(p, pl, l)

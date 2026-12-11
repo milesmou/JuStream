@@ -195,6 +195,8 @@ func init() {
 	enText["全部 %d 条线路"] = "All %d lines"
 	enText["切换备用线路"] = "Try Backup Line"
 	enText["正在解析播放线路…"] = "Resolving playback line…"
+	enText[pluginSelectingLineStatus] = "Selecting playback line…"
+	enText[pluginLoadingVideoStatus] = "Loading video…"
 	enText["正在解析 %s 播放线路…"] = "Resolving %s playback line…"
 	enText["正在连接直连播放线路…"] = "Connecting to direct playback line…"
 	enText["暂无可播放的剧集源"] = "No playable episode stream available"
