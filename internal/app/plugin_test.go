@@ -1921,6 +1921,9 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndLineMenu(t *testing.T) {
 	if !env.tt.HasText(pluginSelectingLineStatus) || env.tt.HasText(pluginLoadingVideoStatus) {
 		t.Fatal("expected the line selection status while the ticket is being resolved")
 	}
+	if node, ok := findAccessNode(env.tt, pluginSelectingLineStatus); !ok || node.Role != ui.RoleProgress {
+		t.Fatal("expected a line selection spinner")
+	}
 	env.lastVideo().setPos(33 * time.Second)
 	close(gated.resolveGate)
 	env.wait(t, "video loading after the line resolves", func() bool {
@@ -1979,10 +1982,16 @@ func TestPluginFastFirstPageStartupSeamlessLineSwitchAndLineMenu(t *testing.T) {
 	if !env.tt.HasText(pluginLoadingVideoStatus) || env.tt.HasText(pluginSelectingLineStatus) {
 		t.Fatal("expected a stalled clock on the current line to show video loading")
 	}
+	if node, ok := findAccessNode(env.tt, pluginLoadingVideoStatus); !ok || node.Role != ui.RoleProgress {
+		t.Fatal("expected a video loading spinner while playback is stalled")
+	}
 	env.lastVideo().setPos(42 * time.Second)
 	env.tt.Frame()
 	if env.tt.HasText(pluginLoadingVideoStatus) {
 		t.Fatal("expected video loading to clear after playback resumes")
+	}
+	if _, ok := findAccessNode(env.tt, pluginLoadingVideoStatus); ok {
+		t.Fatal("expected the loading spinner to clear after playback resumes")
 	}
 
 	env.tt.Advance(5 * time.Second)
