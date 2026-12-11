@@ -158,7 +158,7 @@ func endpointRequest(ctx context.Context, client *http.Client, label, method, ba
 		if ctx.Err() != nil {
 			return fmt.Errorf("%s请求已取消或超时（%w）", label, ctx.Err())
 		}
-		return fmt.Errorf("无法连接%s接口，请检查地址、服务和代理设置", label)
+		return fmt.Errorf("无法连接%s接口，请检查地址、服务和网络", label)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

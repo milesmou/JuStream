@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.6-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.7-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.6`（commit [`d409438`](https://github.com/margbug01/MyDouyin/commit/d409438ed5f3a08f07577e63c792dbc634b28d0c)，2026-12-11，选择性合入）
-- **最近同步**：合入 [MyDouyin v0.3.6](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.6) 及中间版本的慢网起播、连播控件隐藏、迷你进度条与画面预览、弹幕与章节改进、B 站 App 推荐授权与列表布局、红果无缝切集和双端云同步、Android 触屏视频缩放、聚合直播全屏、TVBox 网盘授权、番茄双页阅读、便携数据迁移及桌面设置改进。
-- **同步范围**：采用 v0.3.6 对 MyInstagram 内置模式的移除。沿用 JuStream 的直连网络、固定窄栏、频道布局和三平台发布流程。MyTV 独立代理开关及其代理回退依赖未合入。红果桌面端将 60% 预缓冲与上游的切集衔接结合，Android TV 保留 60% 队列预缓冲。客厅伴侣继续从源码构建。
+- **对齐基线版本**：`v0.3.7`（commit [`3145f0b`](https://github.com/margbug01/MyDouyin/commit/3145f0b43055aab5013faa90c4f850470183540c)，2026-12-11，选择性合入）
+- **最近同步**：合入 [MyDouyin v0.3.7](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.7) 的小窗独立置顶、全局播放／暂停快捷键、AI 字幕重试与时间偏移、B 站沉浸模式全宽顶栏、红果切集提示优化、TV 抖音精选开关、TVBox TMDB 元数据回退、懂片帝内置插件 0.1.3 和媒体处理修复。
+- **同步范围**：TVBox 的 TMDB 元数据与字幕回退使用直连，省略上游系统代理路由及相关测试。保留 JuStream 的发布配置、频道顺序、播放页侧栏策略、红果 60% 预缓冲和懂片帝线路交互。客厅伴侣继续从源码构建。
 
 ## 本仓库改动记录
 
@@ -27,6 +27,7 @@
 - **Windows 红果选季与选集**：选季每组最多 10 季，季按钮与集按钮样式一致。播放页的选季、选集列表居中排列，中间的横线与列表等宽。
 - **红果预缓冲**：桌面端播放至 60% 时提前打开下一集解码器并暂停在首帧，Android TV 在 60% 时通过 ExoPlayer 队列预缓冲下一集，并保留详情页首集预解析与在途请求复用。
 - **桌面播放布局**：红果、B 站、人人、TVBox 及插件等视频播放页隐藏左侧栏目并保持画面居中，返回列表页恢复侧栏。
+- **桌面懂片帝线路**：合并播放地址相同的线路，给同名的不同线路编号。自动选线并行探测多个候选，线路菜单集中在播放器控制栏，选择线路和加载视频时显示各自的加载状态。
 - **红果 API 多节点并发竞速与优选**：在 `internal/hg` 传输层为红果栏目列表、筛选、搜索、详情等只读 GET 请求启用每轮最多 3 个节点并行竞速，首个健康响应返回后立即取消其余在途请求，并结合失败 90 秒冷却与 EWMA 耗时记忆动态优选节点（POST 注册请求保持顺序故障切换）；桌面端与 Android TV 共享生效。
 - **Android TV 导航与焦点**：侧栏固定为窄栏，通用菜单使用图标加文字，各频道栏目直接显示大字。修复触屏设备使用遥控器或方向键时的焦点显示，模式切换面板使用独立频道卡片（不合并分组）、按本仓库频道顺序展示、移除顶部标题文字并将卡片居中排布。TVBox 支持一键添加内置 CineFlow 源。
 - **Android TV 输入**：搜索和文本字段使用系统文本键盘，订阅与电脑地址使用 URI 键盘，配对码使用数字键盘。保留手机扫码输入。

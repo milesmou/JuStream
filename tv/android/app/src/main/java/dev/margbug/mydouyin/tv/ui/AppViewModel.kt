@@ -2529,11 +2529,27 @@ class AppViewModel internal constructor(
         syncSeamlessAutoAdvance()
         viewModelScope.launch {
             runCatching { c.saveSettings(next) }
-                .onSuccess { settings = it }
+                .onSuccess { applySavedSettings(prev, it) }
                 .onFailure {
                     if (settings == next) settings = prev
                     showError(it)
                 }
+        }
+    }
+
+    private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
+        settings = saved
+        if (prev.hideDouyinPicks != saved.hideDouyinPicks) {
+            if (saved.hideDouyinPicks) {
+                feeds.remove(feedKey(Mode.DOUYIN, "picks"))
+            }
+            if (mode == Mode.DOUYIN) {
+                if (saved.hideDouyinPicks && channelId == "picks") {
+                    val fallback = channels.valueOrNull?.firstOrNull { it.id == "recommend" }
+                    if (fallback != null) selectChannel(fallback, showFeed = false) else channelId = "recommend"
+                }
+                loadChannels(Mode.DOUYIN)
+            }
         }
     }
 
@@ -2754,7 +2770,8 @@ class AppViewModel internal constructor(
                         loadModes()
                         invalidateAllModes()
                         refreshSources()
-                        runCatching { c.settings() }.onSuccess { settings = it }
+                        val prevSettings = settings
+                        runCatching { c.settings() }.onSuccess { applySavedSettings(prevSettings, it) }
                     } else {
                         pairing = p.copy(code = "", busy = false, error = "配对码不对，请看电脑上的 6 位数字")
                     }
@@ -2773,7 +2790,8 @@ class AppViewModel internal constructor(
                 loadModes()
                 invalidateAllModes()
                 refreshSources()
-                runCatching { c.settings() }.onSuccess { settings = it }
+                val prevSettings = settings
+                runCatching { c.settings() }.onSuccess { applySavedSettings(prevSettings, it) }
             }.onFailure(::showError)
         }
     }
@@ -2794,7 +2812,8 @@ class AppViewModel internal constructor(
                 loadModes()
                 invalidateAllModes()
                 refreshSources()
-                runCatching { c.settings() }.onSuccess { settings = it }
+                val prevSettings = settings
+                runCatching { c.settings() }.onSuccess { applySavedSettings(prevSettings, it) }
             }.onFailure(::showError)
         }
     }

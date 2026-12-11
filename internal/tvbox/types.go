@@ -510,6 +510,7 @@ type CineService interface {
 // overseas streaming, online subtitle search, and TMDB credential testing.
 type ExtraCineService interface {
 	LookupEveryfilm(ctx context.Context, title, year string, isTV bool) (*EveryfilmMeta, error)
+	LookupTMDB(ctx context.Context, key, title, year string, isTV bool) (*EveryfilmMeta, error)
 	FetchMovy4K(ctx context.Context, tmdbID int, imdbID, title, year string, isTV bool, provider string, season, episode int) (*MovyResult, error)
 	SearchOnlineSubtitles(ctx context.Context, q OnlineSubQuery) ([]SubtitleTrack, error)
 	TestTMDBKey(ctx context.Context, key string) (string, error)

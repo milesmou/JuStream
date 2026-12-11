@@ -1557,6 +1557,7 @@ func TestHGPlayerListEpisodesErrorDoesNotLoopLoading(t *testing.T) {
 	tt.Frame()
 
 	a.hgOpenPlayer(hg.Series{ID: "s-unreleased", Title: "未上线新季"}, nil, 0)
+	waitUntil(t, a, tt, "episode list failure", func() bool { return a.hg.player.listErr.Kind != hg.ErrKindNone })
 	// Pump frames: before the fix, hgEnsurePlayerResumed ignores listErr and
 	// re-fires hgFetchPlayerEpisodes on every frame after the first failure,
 	// keeping "正在加载剧集列表…" stuck on screen.
@@ -2121,6 +2122,9 @@ func TestHGPlayerAutoRecoversOnceOnPlaybackNetworkErrorAndStopsOnCodecError(t *t
 		replaced = replace
 		return false, nil
 	}
+	mu.Lock()
+	openedBeforeRepair := len(*opened)
+	mu.Unlock()
 	if err := tt.Click("一键修复"); err != nil {
 		t.Fatalf("no 一键修复 on the unlicensed banner: %v (texts=%q)", err, tt.Texts())
 	}
@@ -2128,7 +2132,7 @@ func TestHGPlayerAutoRecoversOnceOnPlaybackNetworkErrorAndStopsOnCodecError(t *t
 		mu.Lock()
 		n := len(*opened)
 		mu.Unlock()
-		return n >= 5 && a.hg.player.pl.vp != nil && !a.hg.player.loading
+		return n > openedBeforeRepair && a.hg.player.pl.vp != nil && !a.hg.player.loading
 	})
 	if !replaced {
 		t.Fatal("一键修复 installed without replacing the refused extension")

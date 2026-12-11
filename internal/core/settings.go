@@ -30,6 +30,7 @@ func validShortVideoScale(v string) bool {
 type Settings struct {
 	Theme             string   `json:"theme"` // dark oled
 	SkipLive          bool     `json:"skipLive"`
+	HideDouyinPicks   bool     `json:"hideDouyinPicks,omitempty"`
 	AutoNext          bool     `json:"autoNext"`
 	Danmaku           bool     `json:"danmaku"`
 	DanmakuDensity    float64  `json:"danmakuDensity"` // 0..1 share of comments shown

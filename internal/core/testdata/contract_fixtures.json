@@ -562,6 +562,7 @@
   "settings": {
     "theme": "dark",
     "skipLive": false,
+    "hideDouyinPicks": true,
     "autoNext": true,
     "danmaku": true,
     "danmakuDensity": 1,

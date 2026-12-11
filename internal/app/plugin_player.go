@@ -219,6 +219,7 @@ func (a *app) openPluginResolvedStream(
 			attemptCtx, attemptCancel := context.WithTimeout(ctx, pluginLiveOpenAttemptTimeout)
 			attemptOpts := opts
 			attemptOpts.Client = cl
+			attemptOpts.FilterAds = false
 			var (
 				pl  players
 				err error
@@ -1482,8 +1483,9 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 			} else {
 				mc := inst.MediaClient()
 				opts := media.StreamOptions{
-					Headers: stream.Headers,
-					Client:  mc,
+					Headers:   stream.Headers,
+					Client:    mc,
+					FilterAds: !stream.IsLiveStream() && !isAudioCard,
 				}
 				if dongpian && (pref == "" || strings.EqualFold(pref, "direct")) &&
 					slices.ContainsFunc(stream.Lines, func(line plugin.LineOption) bool {
@@ -1562,7 +1564,9 @@ func (a *app) pluginResolveAndPlay(p *pluginApp, pl *pluginPlayer, episodeToken,
 						if dongpian {
 							a.postPluginPlaybackStatus(p, pl, gen, pluginLoadingVideoStatus)
 						}
-						candPl, cerr := a.openPluginResolvedStream(ctx, cand.URL, candKind, candLive, isAudioCard, opts, native)
+						candOpts := opts
+						candOpts.FilterAds = !candLive && !isAudioCard
+						candPl, cerr := a.openPluginResolvedStream(ctx, cand.URL, candKind, candLive, isAudioCard, candOpts, native)
 						if cerr == nil {
 							mediaPlayers = candPl
 							err = nil
@@ -1833,7 +1837,7 @@ func (a *app) pluginSwitchLine(p *pluginApp, pl *pluginPlayer, line plugin.LineO
 				if dongpian {
 					a.postPluginPlaybackStatus(p, pl, gen, pluginLoadingVideoStatus)
 				}
-				mediaPlayers, err = a.openPluginResolvedStream(ctx, rawURL, targetKind, targetLive, isAudioCard, media.StreamOptions{Headers: headers, Client: mc}, native)
+				mediaPlayers, err = a.openPluginResolvedStream(ctx, rawURL, targetKind, targetLive, isAudioCard, media.StreamOptions{Headers: headers, Client: mc, FilterAds: !targetLive && !isAudioCard}, native)
 			}
 		}
 
@@ -2179,7 +2183,7 @@ func (a *app) pluginHandoffFor(p *pluginApp) {
 	}
 	a.extHandoff(extStream{
 		url:   streamURL,
-		opts:  media.StreamOptions{Headers: pl.stream.Headers, Client: mc},
+		opts:  media.StreamOptions{Headers: pl.stream.Headers, Client: mc, FilterAds: !pl.isLive()},
 		title: title,
 		at:    pl.at(),
 	}, func() {
@@ -3268,13 +3272,12 @@ func (a *app) pluginSubtitleMenu(c *ui.Context, p *pluginApp, pl *pluginPlayer) 
 			pl.lineOpen, pl.speedOpen, pl.volumeOpen, pl.dmSettingsOpen = false, false, false, false
 		}
 	}
-	key := pl.aiSubKey()
 	barMenu(c, prefix+"-subtitle-menu", btn, &pl.subtitleOpen, 184, func() {
 		if choice(c, "关闭字幕", !a.aiSub.on).Clicked() {
 			pl.subtitleOpen = false
-			a.setAISubEnabled(false, key)
+			a.setAISubEnabled(false)
 		}
-		a.aiSubMenuItems(c, prefix+"-sub", key, func() { pl.subtitleOpen = false }, nil)
+		a.aiSubMenuItems(c, prefix+"-sub", func() { pl.subtitleOpen = false }, nil)
 		a.subtitleSizeRow(c, prefix+"-sub-size")
 	})
 }
