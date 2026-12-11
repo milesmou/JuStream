@@ -69,3 +69,164 @@ func TestDockAwayWhilePlaying(t *testing.T) {
 		t.Fatal("播放时隐藏侧栏 not read back")
 	}
 }
+
+// #548: in Douyin theater/fullscreen playback, hovering
+// below the top bar reveals the sidebar. Opening a list exits full-screen playback.
+func TestDouyinFullscreenLeftEdgeShowsDouyinSidebar(t *testing.T) {
+	t.Parallel()
+
+	settle := func(tt *ui.Tester) {
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+	}
+
+	for _, tc := range []struct {
+		name  string
+		enter func(*app)
+	}{
+		{"theater", func(a *app) { a.theater = true }},
+		{"fullscreen", func(a *app) { a.setFullScreen(true) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a := fullDouyinDockApp(t, true)
+			a.c = nil
+			a.follow.grid = true
+			a.friends.grid = true
+			a.live.grid = true
+			a.drama.grid = true
+			a.lv.page.grid = true
+			ready(t, a.feed.list[0])
+			tt := newTesterSized(a, 1280, 900)
+			settle(tt)
+
+			tc.enter(a)
+			settle(tt)
+
+			if r := railButton(t, tt, "精选"); r.W > 0 {
+				t.Fatalf("at rest in %s: Douyin sidebar still visible at %+v", tc.name, r)
+			}
+
+			// Top-left corner (above topBarHeight) must not open either sidebar or edgeDock (#549 clearance).
+			tt.Move(4, 20)
+			tt.Frame()
+			tt.Advance(300 * time.Millisecond)
+			tt.Frame()
+			if r := railButton(t, tt, "精选"); r.W > 0 {
+				t.Fatalf("top-left hover opened Douyin sidebar at %+v", r)
+			}
+
+			// Left edge below topBarHeight slides out Douyin's sidebar and suppresses edgeDock.
+			tt.Move(4, 400)
+			settle(tt)
+			tt.Move(4, 400)
+			tt.Frame()
+			tt.Advance(300 * time.Millisecond)
+			tt.Frame()
+			for _, label := range []string{"精选", "推荐", "关注", "朋友", "直播", "短剧", "我的喜欢", "我的收藏", "本地"} {
+				r := railButton(t, tt, label)
+				if r.W == 0 || r.X < onOff(embeddedDock, float32(0), dockLeft) {
+					t.Fatalf("left-edge hover in %s: Douyin sidebar item %q at %+v", tc.name, label, r)
+				}
+			}
+			if _, found := tt.Find("切换到 MyHongguo"); found {
+				t.Fatal("mode switcher tile appeared in Douyin fullscreen left edge")
+			}
+
+			// Moving away retracts Douyin's sidebar back past the left edge.
+			tt.Move(600, 400)
+			settle(tt)
+			if r := railButton(t, tt, "精选"); r.W > 0 {
+				t.Fatalf("after leaving edge in %s: Douyin sidebar stayed at %+v", tc.name, r)
+			}
+
+		})
+	}
+
+	t.Run("clicking sidebar items switches pages and exits fullscreen cleanly", func(t *testing.T) {
+		t.Parallel()
+		a := fullDouyinDockApp(t, true)
+		a.c = nil
+		a.follow.grid = true
+		a.friends.grid = true
+		a.live.grid = true
+		a.drama.grid = true
+		a.lv.page.grid = true
+		ready(t, a.feed.list[0])
+		ready(t, a.picks.list[0])
+		tt := newTesterSized(a, 1280, 900)
+		settle(tt)
+
+		openEdgeDock := func() {
+			t.Helper()
+			tt.Move(4, 400)
+			settle(tt)
+			tt.Move(4, 400)
+			settle(tt)
+		}
+
+		// Non-playing targets exit theater/fullscreen and switch to the chosen page.
+		for _, target := range []struct {
+			label string
+			want  *page
+		}{
+			{"精选", a.picks},
+			{"关注", a.follow},
+			{"朋友", a.friends},
+			{"直播", a.live},
+			{"短剧", a.drama},
+			{"我的喜欢", a.mine["喜欢"]},
+			{"我的收藏", a.mine["收藏"]},
+			{"本地", a.lv.page},
+		} {
+			a.root(a.feed)
+			a.setFullScreen(true)
+			tt.Move(600, 400)
+			settle(tt)
+			openEdgeDock()
+			if err := tt.Click(target.label); err != nil {
+				t.Fatalf("click %s in fullscreen sidebar: %v", target.label, err)
+			}
+			settle(tt)
+			if a.cur() != target.want {
+				t.Fatalf("click %s: cur=%q, want %q", target.label, a.cur().title, target.want.title)
+			}
+			if a.theater || a.fullScreen() {
+				t.Fatalf("click %s: still theater=%v fullScreen=%v", target.label, a.theater, a.fullScreen())
+			}
+		}
+
+		// Playing target (推荐) from a playing 精选 video keeps fullscreen playback active.
+		a.root(a.picks)
+		a.play(a.picks, 0)
+		a.setFullScreen(true)
+		tt.Move(600, 400)
+		settle(tt)
+		openEdgeDock()
+		if err := tt.Click("推荐"); err != nil {
+			t.Fatalf("click 推荐 in fullscreen sidebar: %v", err)
+		}
+		settle(tt)
+		if a.cur() != a.feed || !a.theater || !a.fullScreen() {
+			t.Fatalf("click 推荐 from fullscreen 精选 video: cur=%q theater=%v fs=%v", a.cur().title, a.theater, a.fullScreen())
+		}
+
+		// Clicking 精选 while watching a 精选 video in fullscreen returns to covers and exits fullscreen.
+		a.root(a.picks)
+		a.play(a.picks, 0)
+		a.setFullScreen(true)
+		tt.Move(600, 400)
+		settle(tt)
+		openEdgeDock()
+		if err := tt.Click("精选"); err != nil {
+			t.Fatalf("click 精选 while watching 精选 video: %v", err)
+		}
+		settle(tt)
+		if a.cur() != a.picks || a.picks.playing || a.theater || a.fullScreen() {
+			t.Fatalf("click 精选 while watching 精选: cur=%q playing=%v theater=%v fs=%v", a.cur().title, a.picks.playing, a.theater, a.fullScreen())
+		}
+
+	})
+
+}

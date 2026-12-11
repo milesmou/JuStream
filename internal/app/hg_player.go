@@ -144,16 +144,20 @@ type hgPlayer struct {
 	nextRendition  int  // zero after the last encode; mirrors share an encode
 	readerRetry    *int // candidate to reopen if Media Engine reports a codec error
 
-	paused        bool
-	resume        time.Duration
-	lastAt        time.Duration
-	seekTarget    time.Duration
-	seeking       bool
-	seekWait      seekWait
-	savedAt       time.Time
-	finished      bool
-	endStallAt    time.Duration
-	endStallSince time.Time
+	paused          bool
+	resume          time.Duration
+	lastAt          time.Duration
+	seekTarget      time.Duration
+	seeking         bool
+	seekWait        seekWait
+	savedAt         time.Time
+	openedUnchanged bool
+	openedEpID      string
+	openedEpIdx     int
+	openedPos       time.Duration
+	finished        bool
+	endStallAt      time.Duration
+	endStallSince   time.Time
 
 	dragging bool
 	dragAt   float32
@@ -1479,15 +1483,24 @@ func (a *app) hgActivateLoadedPlayer(hp *hgPlayer, ep hg.Episode, pb hg.Playback
 		hp.playMedia(a.sound(modeHongguo))
 	}
 	a.syncFollowAway()
+	hp.openedUnchanged = false
 	if h != nil && h.hist != nil && hp.series.ID != "" {
 		dur := hp.duration()
 		if dur > 0 && ep.Duration <= 0 {
 			ep.Duration = dur
 		}
-		_ = h.hist.RecordProgressAsync(hp.series, ep, startPos)
-		h.trackRev++
+		local, hasLocal := h.hist.Get(hp.series.ID)
 		hp.savedAt = time.Now()
-		a.hgRecordWatch(hp.series, ep, startPos, dur)
+		if hasLocal && !local.Finished && hgSameLocalEpisode(local, ep) && (startPos-local.Position).Abs() < time.Second {
+			hp.openedUnchanged = true
+			hp.openedEpID = ep.ID
+			hp.openedEpIdx = ep.Index
+			hp.openedPos = startPos
+		} else {
+			_ = h.hist.RecordProgressAsync(hp.series, ep, startPos)
+			h.trackRev++
+			a.hgRecordWatch(hp.series, ep, startPos, dur)
+		}
 	}
 }
 
@@ -1608,6 +1621,16 @@ func (a *app) hgEnsurePlayerResumed() {
 	}
 }
 
+func hgSameLocalEpisode(local hg.WatchEntry, ep hg.Episode) bool {
+	if local.EpisodeIndex <= 0 && local.EpisodeID == "" {
+		return false
+	}
+	if local.EpisodeID != "" && ep.ID != "" {
+		return local.EpisodeID == ep.ID
+	}
+	return local.EpisodeIndex > 0 && local.EpisodeIndex == ep.Index
+}
+
 // hgCheckpoint saves the current episode playback position to HistoryStore.
 func (a *app) hgCheckpoint(force bool) {
 	h := a.hg
@@ -1627,6 +1650,10 @@ func (a *app) hgCheckpoint(force bool) {
 		return
 	}
 	pos := hp.currentPos()
+	if hp.openedUnchanged && hp.openedEpID == ep.ID && hp.openedEpIdx == ep.Index && (pos-hp.openedPos).Abs() < time.Second {
+		return
+	}
+	hp.openedUnchanged = false
 	dur := hp.duration()
 	if dur > 0 && ep.Duration <= 0 {
 		ep.Duration = dur
@@ -3027,8 +3054,8 @@ func (a *app) hgEpisodeDrawer(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		hasHist   bool
 		fav       bool
 	)
-	if h != nil && h.hist != nil && hp.series.ID != "" {
-		histEntry, hasHist = h.hist.Get(hp.series.ID)
+	if h != nil && hp.series.ID != "" {
+		histEntry, hasHist = hgMergedProgress(h, hp.series.ID)
 	}
 	fav = hgIsFavorited(h, hp.series.ID)
 

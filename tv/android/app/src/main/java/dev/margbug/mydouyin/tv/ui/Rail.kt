@@ -117,7 +117,7 @@ fun Rail(vm: AppViewModel, requester: FocusRequester, content: FocusRequester) {
             onFocus = { if (it) vm.onRailItemFocused(RailFocusItem.MODE) },
         ) { vm.intent(UiIntent.OpenModePicker) }
 
-        Box(Modifier.padding(vertical = 4.dp, horizontal = 10.dp).fillMaxWidth().height(1.dp).background(Color(0x22FFFFFF)))
+        Box(Modifier.padding(vertical = 4.dp, horizontal = 10.dp).fillMaxWidth().height(1.dp).background(TvColors.border))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             itemsIndexed(vm.channels.valueOrNull.orEmpty(), key = { i, tab -> "${tab.id}:$i" }) { _, tab ->
                 RailItem(
@@ -153,7 +153,7 @@ private fun RailItem(
     val accent = LocalAccent.current
     var focused by remember { mutableStateOf(false) }
     val itemInk = when {
-        focused -> Color.White
+        focused -> TvColors.focusText
         selected -> accent
         else -> TvColors.text
     }

@@ -1206,7 +1206,7 @@ func (a *app) dockFrame(c *ui.Context, key string, winH float32, rows, divs int)
 			Background(pal.dockTint).Border(1, pal.dockBorder).
 			InsetShadow(0, 1, 0, 0, pal.dockInset).Shadow(0, 16, 38, -8, pal.dockShadow).ZIndex(35)
 	}
-	if a.dockAway() {
+	if a.dockAway() || a.theater && a.isShortVideo() && a.showsPlayer() {
 		// Away, it waits past the window's left edge: the pointer at that edge
 		// brings it out over the page, until it leaves the dock.
 		edge := ui.Box(c.Key(key + "-edge")).Absolute().Left(0).Top(topBarHeight).Bottom(0).ZIndex(34)

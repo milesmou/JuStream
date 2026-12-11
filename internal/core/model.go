@@ -269,6 +269,7 @@ type ProgressReport struct {
 	PositionSec  int       `json:"positionSec"`
 	DurationSec  int       `json:"durationSec"`
 	Finished     bool      `json:"finished"`
+	Flush        bool      `json:"flush,omitempty"`
 	Card         MediaCard `json:"card"`
 }
 

@@ -730,9 +730,29 @@ type pluginTestEnv struct {
 	videos  []*fakePluginClockVideo
 }
 
+func pluginTestTempDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "profile")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		var err error
+		for range 20 {
+			err = os.RemoveAll(dir)
+			if err == nil {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Errorf("remove test directory %s: %v", dir, err)
+	})
+	return dir
+}
+
 func newPluginTestEnv(t *testing.T) *pluginTestEnv {
 	t.Helper()
-	dir := t.TempDir()
+	dir := pluginTestTempDir(t)
 	env := &pluginTestEnv{}
 	a := withRoots(&app{
 		pages:        []*page{stub("推荐", 1)},
@@ -1179,6 +1199,13 @@ func TestPluginDongpianHubSearchResumeSplitCompanionCLIAndEnglishUI(t *testing.T
 
 func TestMultiPluginCapabilityDrivenDockIsolationHubAndBackup(t *testing.T) {
 	env := newPluginTestEnv(t)
+	closeTestApp := func(a *app) {
+		a.biliClose()
+		a.hgClose()
+		a.fqClose()
+		a.pluginsClose()
+	}
+	t.Cleanup(func() { closeTestApp(env.a) })
 	nova := registerFakeNovaPlugin(env.a)
 	dpMode := pluginMode("dongpian")
 	novaMode := pluginMode("novavod")
@@ -1362,8 +1389,9 @@ func TestMultiPluginCapabilityDrivenDockIsolationHubAndBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dstDir := t.TempDir()
+	dstDir := pluginTestTempDir(t)
 	dst := settingsApp(t, `{}`)
+	t.Cleanup(func() { closeTestApp(dst) })
 	dst.settingsFile = filepath.Join(dstDir, "settings.json")
 	if err := writeSettings(dst.settingsFile, &defaultSettings); err != nil {
 		t.Fatal(err)

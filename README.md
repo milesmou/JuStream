@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.7-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.8-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.7`（commit [`3145f0b`](https://github.com/margbug01/MyDouyin/commit/3145f0b43055aab5013faa90c4f850470183540c)，2026-12-11，选择性合入）
-- **最近同步**：合入 [MyDouyin v0.3.7](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.7) 的小窗独立置顶、全局播放／暂停快捷键、AI 字幕重试与时间偏移、B 站沉浸模式全宽顶栏、红果切集提示优化、TV 抖音精选开关、TVBox TMDB 元数据回退、懂片帝内置插件 0.1.3 和媒体处理修复。
-- **同步范围**：TVBox 的 TMDB 元数据与字幕回退使用直连，省略上游系统代理路由及相关测试。保留 JuStream 的发布配置、频道顺序、播放页侧栏策略、红果 60% 预缓冲和懂片帝线路交互。客厅伴侣继续从源码构建。
+- **对齐基线版本**：`v0.3.8`（commit [`ef8d43f`](https://github.com/margbug01/MyDouyin/commit/ef8d43f678134dd639209fc6e53c75799bebdc70)，2026-12-11，选择性合入）
+- **最近同步**：合入 [MyDouyin v0.3.8](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.8) 的 B 站独立播放窗口、分离音频和沉浸弹幕，B 站与抖音独立默认倍速，Android TV 主题切换、抖音个人中心与扫码修复、B 站长视频评论和图文动态，以及红果云端预约、番茄漫剧收藏、TVBox 解析、配置恢复及媒体处理更新。
+- **同步范围**：左边缘保留页面侧栏行为，省略上游频道浮窗改动。TVBox 保留对防火墙拦截的识别和重试终止逻辑，提示适配直连。保留 JuStream 的独立频道卡片、播放页侧栏规则、红果预缓冲、发行平台和版本配置。Linux 的 Piper 朗读实现随源代码同步，Linux 不在 JuStream 打包目标内。
 
 ## 本仓库改动记录
 
