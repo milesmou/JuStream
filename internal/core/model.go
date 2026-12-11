@@ -156,6 +156,7 @@ type Detail struct {
 	ResumeEpisodeIndex int         `json:"resumeEpisodeIndex"`
 	ResumePositionSec  int         `json:"resumePositionSec"`
 	Related            []MediaCard `json:"related"`
+	SeasonLabel        string      `json:"seasonLabel,omitempty"`
 	CanCollect         bool        `json:"canCollect"`
 	Collected          bool        `json:"collected"`
 	CanFollow          bool        `json:"canFollow"`

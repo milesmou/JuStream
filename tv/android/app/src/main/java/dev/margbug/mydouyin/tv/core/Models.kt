@@ -271,6 +271,7 @@ data class Detail(
     val resumeEpisodeIndex: Int = 0,
     val resumePositionSec: Int = 0,
     val related: List<MediaCard> = emptyList(),
+    val seasonLabel: String = "",
     val canCollect: Boolean = false,
     val collected: Boolean = false,
     val canFollow: Boolean = false,

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -499,10 +500,10 @@ const hgRoute = "route-0"
 
 func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
 	var (
-		s    hg.Series
-		eps  []hg.Episode
-		err  error
-		wg   sync.WaitGroup
+		s   hg.Series
+		eps []hg.Episode
+		err error
+		wg  sync.WaitGroup
 	)
 	if h.signedIn() {
 		wg.Add(1)
@@ -534,11 +535,13 @@ func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error)
 		}
 		d.ResumePositionSec = int(e.Position.Seconds())
 	}
-	d.Related = h.relatedWorks(ctx, s)
+	d.Related, d.SeasonLabel = h.relatedWorks(ctx, s)
 	return d, nil
 }
 
-func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) []MediaCard {
+var hgSeasonLabel = regexp.MustCompile(`第\s*[0-9０-９一二三四五六七八九十百零〇两]+\s*季`)
+
+func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) ([]MediaCard, string) {
 	preloaded, _ := h.seasons.get(s.ID)
 	rel := hg.ResolveRelated(ctx, h.svc, s, hg.RelatedOptions{
 		PreloadedSeasons: preloaded,
@@ -546,6 +549,16 @@ func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) []MediaCard
 	})
 	if len(rel.Seasons) > 0 {
 		h.seasons.put(s.ID, rel.Seasons)
+	}
+	var seasonLabel string
+	for _, season := range rel.Seasons {
+		if season.SeriesID == s.ID {
+			seasonLabel = hgSeasonLabel.FindString(season.Label)
+			break
+		}
+	}
+	if seasonLabel == "" {
+		seasonLabel = hgSeasonLabel.FindString(s.Title)
 	}
 	var out []MediaCard
 	for _, ad := range rel.OtherAdaptations() {
@@ -558,7 +571,7 @@ func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) []MediaCard
 	for _, rec := range rel.Recommends {
 		out = append(out, h.card(rec))
 	}
-	return out
+	return out, seasonLabel
 }
 
 func (h *hongguoMode) seasonAdaptationCard(ad hg.Adaptation) MediaCard {

@@ -142,6 +142,9 @@ func TestHongguoDetailAggregatesSeasonsSameNovelVersionsAndRecommends(t *testing
 	if code := call(t, c, "GET", "/api/v1/modes/hongguo/detail?id=1001", nil, &d); code != http.StatusOK {
 		t.Fatalf("detail HTTP %d", code)
 	}
+	if d.SeasonLabel != "第1季" {
+		t.Fatalf("current season label = %q, want 第1季", d.SeasonLabel)
+	}
 
 	// Expected order: Seasons (1002, 1003) -> Same-novel versions (2001, 2002) -> Recommend (3001).
 	wantIDs := []string{"1002", "1003", "2001", "2002", "3001"}
@@ -190,6 +193,9 @@ func TestHongguoDetailRelatedDegradesSafelyOnErrors(t *testing.T) {
 	}
 	if len(d.Related) != 0 {
 		t.Fatalf("expected empty related on total upstream failure, got %+v", d.Related)
+	}
+	if d.SeasonLabel != "" {
+		t.Fatalf("expected no season label without metadata, got %q", d.SeasonLabel)
 	}
 }
 
@@ -450,13 +456,13 @@ func TestHongguoPlayRejectsByteVC2OnlyAsUnsupported(t *testing.T) {
 type fakeHGSyncAccount struct {
 	hgAccount
 
-	mu            sync.Mutex
-	signedIn      atomic.Bool
-	cloudHistory  []hg.CloudProgress
-	historyCalls  int
-	uploads       []hg.CloudProgress
-	uploadErrFn   func(hg.CloudProgress) error
-	cooldownRem   time.Duration
+	mu           sync.Mutex
+	signedIn     atomic.Bool
+	cloudHistory []hg.CloudProgress
+	historyCalls int
+	uploads      []hg.CloudProgress
+	uploadErrFn  func(hg.CloudProgress) error
+	cooldownRem  time.Duration
 }
 
 func (a *fakeHGSyncAccount) LoggedIn() bool { return a.signedIn.Load() }

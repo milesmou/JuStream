@@ -14,6 +14,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,6 +50,7 @@ import dev.margbug.mydouyin.tv.ui.AppRoot
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.CoreUi
 import dev.margbug.mydouyin.tv.ui.LocalIsTv
+import dev.margbug.mydouyin.tv.ui.ShortDrawerTab
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -87,6 +89,7 @@ class ShortProgressUiTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
                 "/api/v1/auth/status" -> MockResponse().setResponseCode(200).setBody("""{"modes":{}}""")
+                "/api/v1/modes/hongguo/detail" -> MockResponse().setResponseCode(200).setBody("""{"seasonLabel":"第2季"}""")
                 else -> MockResponse().setResponseCode(200).setBody("{}")
             }
         }
@@ -108,6 +111,8 @@ class ShortProgressUiTest {
         var playing: Boolean = false,
     ) {
         val seeks = mutableListOf<Long>()
+        var playbackSpeed = 1f
+            private set
 
         fun asExoPlayer(): ExoPlayer = Proxy.newProxyInstance(
             ExoPlayer::class.java.classLoader,
@@ -141,6 +146,10 @@ class ShortProgressUiTest {
                 "getCurrentCues" -> CueGroup.EMPTY_TIME_ZERO
                 "getCurrentTimeline" -> Timeline.EMPTY
                 "getPlaybackParameters" -> PlaybackParameters.DEFAULT
+                "setPlaybackSpeed" -> {
+                    playbackSpeed = args!![0] as Float
+                    Unit
+                }
                 "getTrackSelectionParameters" -> TrackSelectionParameters.DEFAULT
                 "getMediaMetadata", "getPlaylistMetadata" -> MediaMetadata.EMPTY
                 "getDeviceInfo" -> DeviceInfo.UNKNOWN
@@ -442,16 +451,32 @@ class ShortProgressUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("02:30 / 10:00").assertExists()
+        composeRule.onNodeWithText("清屏").assertDoesNotExist()
+        composeRule.onNodeWithText("显示信息").assertDoesNotExist()
         composeRule.onNode(hasText("» 快进 10s") and hasClickAction()).performClick()
         composeRule.waitForIdle()
         assertEquals(160_000L, fakePlayer.seeks.last())
         composeRule.onNodeWithText("02:40 / 10:00").assertExists()
+
+        composeRule.onNode(hasText("倍速 1.0×") and hasClickAction()).performClick()
+        composeRule.onNodeWithText("1.75×").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1.75f, vm.playback.speed, 0f)
+            assertEquals(1.75f, fakePlayer.playbackSpeed, 0f)
+        }
+
+        composeRule.runOnIdle { vm.openShortDrawer(ShortDrawerTab.EPISODES) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("选集 · 第2季 · 共 2 集").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.runOnIdle { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }
 
         // 3. Live session hides stage progress bar and dock seek controls.
         composeRule.runOnIdle {
             fakePlayer.positionMs = 0L
             fakePlayer.durationMs = 300_000L
             vm.playback.applyOpenedState(live, PlayRequest(Mode.DOUYIN, live.id), startAtSec = 0)
+            vm.onKey(KeyInput(RemoteKey.MENU, KeyPhase.DOWN))
         }
         composeRule.waitForIdle()
 

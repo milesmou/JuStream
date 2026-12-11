@@ -1099,7 +1099,7 @@ private fun BottomDrawer(vm: AppViewModel, s: PlaySession, modifier: Modifier, i
                 }
                 DrawerTab.ROUTES -> itemsIndexed(s.routes, key = { i, r -> "${r.id}:$i" }) { _, r -> PillButton(r.name, { vm.switchRoute(r.id); picked() }, selected = r.active) }
                 DrawerTab.QUALITY -> itemsIndexed(s.qualities, key = { i, q -> "${q.id}:$i" }) { _, q -> PillButton(q.label, { vm.switchQuality(q.id); picked() }, selected = q.active) }
-                DrawerTab.SPEED -> items(PlaybackController.SPEEDS) { sp ->
+                DrawerTab.SPEED -> items(playbackSpeeds(s.source, isTv)) { sp ->
                     PillButton(speedText(sp), { pb.setPlaybackSpeed(sp); picked() }, selected = pb.speed == sp)
                 }
                 DrawerTab.SUBTITLES -> {
@@ -1235,7 +1235,8 @@ fun ShortFeedScreen(vm: AppViewModel, state: RemoteState.ShortFeed) {
     val session = pb.session
     val card = vm.playbackQueue?.current
     val root = remember { FocusRequester() }
-    var cleanScreen by remember { mutableStateOf(false) }
+    val canCleanScreen = session?.source != Mode.HONGGUO
+    var cleanScreen by remember(canCleanScreen) { mutableStateOf(false) }
     val coverUrl = card?.let { LocalCoverUrl.current(it) } ?: session?.cover.orEmpty()
     val docked = state.phase == ShortPhase.ACTION_DOCK
     val drawer = state.phase == ShortPhase.SIDE_DRAWER && session != null
@@ -1260,15 +1261,16 @@ fun ShortFeedScreen(vm: AppViewModel, state: RemoteState.ShortFeed) {
             // switches never tear down and recreate SurfaceView (#265), and ActionDock / PlaybackOptionsPanel
             // always composite above the video with guaranteed width on every TV/projector resolution (#267).
             val layout = shortStageLayout(maxWidth, maxHeight, pb.videoAspect)
-            val relatedCount = vm.relatedWorks?.valueOrNull?.size ?: 0
+            val relatedCount = vm.shortDetail?.valueOrNull?.related?.size ?: 0
             val sleepState = vm.sleepTimer.state
             val canOpenCreator = canOpenCreatorPage(session, card)
             val canOpenDetail = canOpenPlayerDetail(session, card)
             val danmakuEnabled = vm.settings.danmakuEnabled
-            val buttons = remember(session, cleanScreen, pb.speed, relatedCount, sleepState, canOpenCreator, canOpenDetail, danmakuEnabled) {
+            val clean = cleanScreen.takeIf { canCleanScreen }
+            val buttons = remember(session, clean, pb.speed, relatedCount, sleepState, canOpenCreator, canOpenDetail, danmakuEnabled) {
                 shortFeedButtons(
                     session = session,
-                    clean = cleanScreen,
+                    clean = clean,
                     speed = pb.speed,
                     relatedCount = relatedCount,
                     sleepState = sleepState,
@@ -1445,7 +1447,7 @@ private fun TouchShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
                             }, Modifier.heightIn(min = 48.dp))
                         }
                     }
-                    val relatedCount = vm.relatedWorks?.valueOrNull?.size ?: 0
+                    val relatedCount = vm.shortDetail?.valueOrNull?.related?.size ?: 0
                     items(
                         shortFeedButtons(
                             session = session,
@@ -1824,7 +1826,8 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
     val focusManager = LocalFocusManager.current
     var drawerHasFocus by remember { mutableStateOf(false) }
     var panelFocused by remember { mutableStateOf(false) }
-    val relatedCount = vm.relatedWorks?.valueOrNull?.size ?: 0
+    val shortDetail = vm.shortDetail
+    val relatedCount = shortDetail?.valueOrNull?.related?.size ?: 0
     val tabs = remember(s.source, s.episodes.size, vm.playback.cues != null, relatedCount > 0) {
         shortDrawerTabs(s, vm.playback.cues != null, s.source == Mode.HONGGUO || relatedCount > 0)
     }
@@ -1876,17 +1879,17 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
                 if (tabs.size <= 1) {
                     Text("相关作品", style = MaterialTheme.typography.titleMedium, color = TvColors.text, modifier = Modifier.padding(bottom = 10.dp))
                 }
-                when (val rel = vm.relatedWorks) {
+                when (shortDetail) {
                     null, Load.Loading -> Text("加载相关作品…", color = TvColors.textDim)
                     is Load.Failed -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(rel.error.message, color = TvColors.textDim)
+                        Text(shortDetail.error.message, color = TvColors.textDim)
                         PillButton("重试", { vm.loadRelatedWorks(force = true) }, if (isTv) Modifier.focusRequester(first) else Modifier)
                     }
-                    is Load.Ready -> if (rel.value.isEmpty()) {
+                    is Load.Ready -> if (shortDetail.value.related.isEmpty()) {
                         Text("暂无相关作品", color = TvColors.textDim)
                     } else {
                         LazyColumn(listModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(rel.value, key = { i, it -> "${it.source.id}:${it.id}:$i" }) { i, card ->
+                            itemsIndexed(shortDetail.value.related, key = { i, it -> "${it.source.id}:${it.id}:$i" }) { i, card ->
                                 RelatedWorkRow(
                                     card,
                                     if (isTv && i == 0) Modifier.focusRequester(first) else Modifier,
@@ -1897,7 +1900,12 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
                 }
             }
             activeTab == ShortDrawerTab.EPISODES || (activeTab == null && s.episodes.size > 1) -> {
-                Text("选集 · 共 ${s.episodes.size} 集", style = MaterialTheme.typography.titleMedium, color = TvColors.text, modifier = Modifier.padding(bottom = 10.dp))
+                val seasonLabel = if (isTv && s.source == Mode.HONGGUO) {
+                    LaunchedEffect(s.id) { vm.loadRelatedWorks() }
+                    shortDetail?.valueOrNull?.seasonLabel.orEmpty()
+                } else ""
+                val heading = if (seasonLabel.isBlank()) "选集" else "选集 · $seasonLabel"
+                Text("$heading · 共 ${s.episodes.size} 集", style = MaterialTheme.typography.titleMedium, color = TvColors.text, modifier = Modifier.padding(bottom = 10.dp))
                 // The grid opens at the episode playing and focuses it: a cell scrolled out of view has no
                 // node to focus, which left the remote nowhere to go (#222).
                 val focused = s.episodes.firstOrNull { it.index == s.currentEpisodeIndex } ?: s.episodes.first()
@@ -1939,7 +1947,7 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
             }
         }
     }
-    if (isTv) LaunchedEffect(s.sessionId, vm.comments is Load.Ready, vm.relatedWorks is Load.Ready) {
+    if (isTv) LaunchedEffect(s.sessionId, vm.comments is Load.Ready, shortDetail is Load.Ready) {
         if (!drawerHasFocus || panelFocused) {
             withFrameNanos { }
             if (!runCatching { first.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) {
@@ -2044,6 +2052,11 @@ internal data class DockButton(
 
 private fun speedText(speed: Float) = "${speed}×"
 
+private val hongguoTvSpeeds = (PlaybackController.SPEEDS + 1.75f).sorted()
+
+private fun playbackSpeeds(source: Mode, isTv: Boolean) =
+    if (isTv && source == Mode.HONGGUO) hongguoTvSpeeds else PlaybackController.SPEEDS
+
 /** The picker button's text: active quality, picked speed, and (on touch) video scale, or null when nothing to pick. */
 internal fun playbackOptionsText(s: PlaySession, speed: Float, videoScale: VideoScaleMode? = null): String? {
     val base = listOfNotNull(
@@ -2056,7 +2069,7 @@ internal fun playbackOptionsText(s: PlaySession, speed: Float, videoScale: Video
 
 internal fun shortFeedButtons(
     session: PlaySession?,
-    clean: Boolean,
+    clean: Boolean?,
     speed: Float = 1f,
     relatedCount: Int = 0,
     sleepState: SleepTimerState = SleepTimerState.Off,
@@ -2107,7 +2120,7 @@ internal fun shortFeedButtons(
             text = sleepTimerButtonLabel(sleepState),
         ),
     )
-    add(DockButton(if (clean) "显示信息" else "清屏", DockAction.ToggleClean))
+    if (clean != null) add(DockButton(if (clean) "显示信息" else "清屏", DockAction.ToggleClean))
     if (includeSwitchMode) add(DockButton("切换平台", DockAction.SwitchMode, text = "切换平台"))
 }
 
@@ -2133,7 +2146,8 @@ private fun PlaybackOptionsPanel(vm: AppViewModel, s: PlaySession, modifier: Mod
     fun picked() = vm.intent(UiIntent.PickedFromList)
     val hasOptions = s.qualities.isNotEmpty() || !s.isLive || !isTv
     val qualityFocused = s.qualities.indexOfFirst { it.active }.coerceAtLeast(0)
-    val speedFocused = PlaybackController.SPEEDS.indexOfFirst { it == pb.speed }.coerceAtLeast(0)
+    val speeds = playbackSpeeds(s.source, isTv)
+    val speedFocused = speeds.indexOf(pb.speed).coerceAtLeast(0)
     fun focusFirst(on: Boolean) = if (isTv && on) Modifier.focusRequester(first) else Modifier
     Column(
         modifier
@@ -2154,7 +2168,7 @@ private fun PlaybackOptionsPanel(vm: AppViewModel, s: PlaySession, modifier: Mod
         if (!s.isLive) {
             Text("倍速", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlaybackController.SPEEDS.forEachIndexed { i, sp ->
+                speeds.forEachIndexed { i, sp ->
                     PillButton(speedText(sp), { pb.setPlaybackSpeed(sp); picked() }, focusFirst(s.qualities.isEmpty() && i == speedFocused), selected = sp == pb.speed)
                 }
             }

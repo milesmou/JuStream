@@ -753,10 +753,10 @@ class AppViewModel internal constructor(
         private set
     var shortDrawerTab by mutableStateOf(ShortDrawerTab.EPISODES)
         private set
-    var relatedWorks by mutableStateOf<Load<List<MediaCard>>?>(null)
+    var shortDetail by mutableStateOf<Load<Detail>?>(null)
         private set
-    private var relatedWorksForId: String? = null
-    private var relatedWorksJob: Job? = null
+    private var shortDetailKey: Pair<Mode, String>? = null
+    private var shortDetailJob: Job? = null
 
     // --- other panes ---
     var search by mutableStateOf(SearchUi())
@@ -945,15 +945,13 @@ class AppViewModel internal constructor(
             }
             Effect.ClosePlayer -> {
                 resolveJob?.cancel()
-                relatedWorksJob?.cancel()
                 playback.close()
                 playbackQueue = null
                 liveList = null
                 livePreferredQualityBySource.clear()
                 resetLiveRecoveryState()
                 comments = null
-                relatedWorks = null
-                relatedWorksForId = null
+                clearShortDetail()
                 shortDrawerTab = ShortDrawerTab.EPISODES
                 playOrigin = null
                 clearPrefetched()
@@ -1643,14 +1641,10 @@ class AppViewModel internal constructor(
             playback.open(s, request, startAtSec, playOrigin)
             if (remote is RemoteState.ShortFeed) {
                 comments = null
-                if (relatedWorksForId != s.id) {
-                    relatedWorksJob?.cancel()
-                    relatedWorks = null
-                    relatedWorksForId = null
+                if (shortDetailKey != (s.source to s.id)) {
+                    clearShortDetail()
                     shortDrawerTab = if (s.episodes.size > 1) ShortDrawerTab.EPISODES else ShortDrawerTab.COMMENTS
-                }
-                if (s.source == Mode.HONGGUO && relatedWorksForId != s.id) {
-                    loadRelatedWorks()
+                    if (s.source == Mode.HONGGUO) loadRelatedWorks()
                 }
                 prefetchNext()
             }
@@ -1841,9 +1835,7 @@ class AppViewModel internal constructor(
             playOrigin = next
             if (next.id != previous.id) {
                 shortDrawerTab = ShortDrawerTab.EPISODES
-                relatedWorksJob?.cancel()
-                relatedWorks = null
-                relatedWorksForId = null
+                clearShortDetail()
                 comments = null
             }
             playback.prepareSwitch(next)
@@ -2005,25 +1997,34 @@ class AppViewModel internal constructor(
 
     fun openRelatedWorksDrawer() = openShortDrawer(ShortDrawerTab.RELATED)
 
+    private fun clearShortDetail() {
+        shortDetailJob?.cancel()
+        shortDetailJob = null
+        shortDetail = null
+        shortDetailKey = null
+    }
+
     fun loadRelatedWorks(force: Boolean = false) {
         val s = playback.session ?: return
-        if (!force && relatedWorksForId == s.id && (relatedWorks is Load.Ready || relatedWorks == Load.Loading)) return
+        val key = s.source to s.id
+        if (!force && shortDetailKey == key && (shortDetail is Load.Ready || shortDetail == Load.Loading)) return
         val cachedDetail = detail?.load?.valueOrNull
         val cachedCard = cachedDetail?.card ?: detail?.card
         if (!force && cachedDetail != null && cachedCard?.source == s.source && cachedCard.id == s.id) {
-            relatedWorksForId = s.id
-            relatedWorks = Load.Ready(cachedDetail.related)
+            shortDetailJob?.cancel()
+            shortDetailKey = key
+            shortDetail = Load.Ready(cachedDetail)
             return
         }
         val c = client ?: return
-        relatedWorksJob?.cancel()
-        relatedWorksForId = s.id
-        relatedWorks = Load.Loading
-        relatedWorksJob = viewModelScope.launch {
+        shortDetailJob?.cancel()
+        shortDetailKey = key
+        shortDetail = Load.Loading
+        shortDetailJob = viewModelScope.launch {
             val res = runCatching { c.detail(MediaCard(source = s.source, id = s.id)) }
             ensureActive()
-            if (relatedWorksForId != s.id) return@launch
-            relatedWorks = res.fold({ Load.Ready(it.related) }, { Load.Failed(errorOf(it)) })
+            if (shortDetailKey != key) return@launch
+            shortDetail = res.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
         }
     }
 
@@ -2039,9 +2040,7 @@ class AppViewModel internal constructor(
         playbackQueue = if (idx >= 0) playbackQueue?.copy(index = idx) else PlaybackQueue(listOf(card), 0, null)
         playOrigin = card
         shortDrawerTab = ShortDrawerTab.EPISODES
-        relatedWorksJob?.cancel()
-        relatedWorks = null
-        relatedWorksForId = null
+        clearShortDetail()
         comments = null
         intent(UiIntent.PickedFromList)
         playback.prepareSwitch(card)
