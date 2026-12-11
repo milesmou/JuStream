@@ -14,7 +14,6 @@
 | 规划项 | 跟踪 Issue | 说明 |
 |---|---|---|
 | **iOS / iPadOS 客户端** | [#133](https://github.com/margbug01/MyDouyin/issues/133) | 补齐苹果移动端与平板体验，需一并评估原生解码、交互适配与分发签名方案 |
-| **Instagram 平台接入** | [#218](https://github.com/margbug01/MyDouyin/issues/218) | 评估以新模式接入 Instagram 视频 / Reels 浏览，复用海外代理隔离链路 |
 
 ## 依赖上游或抓包阻塞项
 

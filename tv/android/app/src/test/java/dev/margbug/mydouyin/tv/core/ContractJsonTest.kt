@@ -280,6 +280,7 @@ class ContractJsonTest {
         val core = fixtures["settings"]!!.jsonObject
         val s = CoreJson.decodeFromString(TvSettings.serializer(), core.toString())
         assertEquals(listOf("剧透"), s.danmakuBlock)
+        assertEquals(VideoScaleMode.FIT_CENTER, s.shortVideoScale)
         assertEquals(Mode.HONGGUO, s.defaultMode)
         assertEquals("1080P", s.preferredQuality)
         assertEquals(listOf(Mode.TIKTOK), s.hiddenModes)
@@ -293,12 +294,27 @@ class ContractJsonTest {
             if (a != null && b != null) assertEquals(k, a, b, 1e-6) else assertEquals(k, v, back[k])
         }
 
-        // Legacy JSON without #414 visibility fields still decodes cleanly to defaults.
+        for (mode in VideoScaleMode.entries) {
+            val encoded = CoreJson.encodeToString(TvSettings.serializer(), s.copy(shortVideoScale = mode))
+            val obj = CoreJson.parseToJsonElement(encoded).jsonObject
+            assertEquals(mode.id, obj["shortVideoScale"]!!.jsonPrimitive.content)
+            val decoded = CoreJson.decodeFromString(TvSettings.serializer(), encoded)
+            assertEquals(mode, decoded.shortVideoScale)
+        }
+
+        // Legacy JSON without #414 visibility or #519 shortVideoScale fields decodes cleanly to defaults.
         val legacy = CoreJson.decodeFromString(TvSettings.serializer(), """{"theme":"dark","defaultMode":"bili"}""")
         assertEquals(Mode.BILI, legacy.defaultMode)
+        assertEquals(VideoScaleMode.FIT_CENTER, legacy.shortVideoScale)
         assertTrue(legacy.hiddenModes.isEmpty())
         assertFalse(legacy.newModesDisabled)
         assertTrue(legacy.knownModes.isEmpty())
+
+        // Unknown or blank shortVideoScale values coerce safely to FIT_CENTER.
+        val unknownScale = CoreJson.decodeFromString(TvSettings.serializer(), """{"shortVideoScale":"future_mode"}""")
+        assertEquals(VideoScaleMode.FIT_CENTER, unknownScale.shortVideoScale)
+        val emptyScale = CoreJson.decodeFromString(TvSettings.serializer(), """{"shortVideoScale":""}""")
+        assertEquals(VideoScaleMode.FIT_CENTER, emptyScale.shortVideoScale)
     }
 
     /** The core decodes `card.watchedAt` as Go `*time.Time`: an empty string would fail the whole report. */

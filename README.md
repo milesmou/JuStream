@@ -4,16 +4,16 @@
 
 # 聚合视频 · JuStream
 
-![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.4-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
+![Upstream Baseline](https://img.shields.io/badge/Upstream%20Baseline-MyDouyin%20v0.3.6-6366f1?style=flat-square) ![Windows x64](https://img.shields.io/badge/Windows-x64%20Single--File-0078d4?style=flat-square) ![macOS arm64](https://img.shields.io/badge/macOS-arm64-111827?style=flat-square) ![Android TV arm64-v8a](https://img.shields.io/badge/Android%20TV-arm64--v8a%20APK-3ddc84?style=flat-square) [![Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](LICENSE)
 
 </div>
 
 ## 上游基线
 
 - **上游仓库**：[margbug01/MyDouyin](https://github.com/margbug01/MyDouyin)
-- **对齐基线版本**：`v0.3.4`（commit [`c4f5cac`](https://github.com/margbug01/MyDouyin/commit/c4f5cacebdca1bcaa1ed0b638454f4e6c9525b1b)，2026-12-10，选择性合入）
-- **最近同步**：合入 [MyDouyin v0.3.4](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.4) 的伴侣客户端与多设备快照、WebDAV 与管理台改进、番茄小说阅读交互和 D3D11 防闪、红果 ByteVC2 协商回退与播放线路记忆、Android TV 播放恢复与焦点可见性、弹幕 ASS 导出、B 站离线回放、便携模式及电台播放修复。
-- **同步范围**：沿用 JuStream 的直连网络、固定窄栏、频道布局和三平台发布流程。Android 红果继续在 60% 时预缓冲视频队列，并采用上游的无海报闪切。沿用客厅伴侣源码构建，上游 GHCR 自动发布、Linux 一键分发及 R2 清理脚本未合入，这些流程依赖上游的镜像仓库与发布基础设施。
+- **对齐基线版本**：`v0.3.6`（commit [`d409438`](https://github.com/margbug01/MyDouyin/commit/d409438ed5f3a08f07577e63c792dbc634b28d0c)，2026-12-11，选择性合入）
+- **最近同步**：合入 [MyDouyin v0.3.6](https://github.com/margbug01/MyDouyin/releases/tag/v0.3.6) 及中间版本的慢网起播、连播控件隐藏、迷你进度条与画面预览、弹幕与章节改进、B 站 App 推荐授权与列表布局、红果无缝切集和双端云同步、Android 触屏视频缩放、聚合直播全屏、TVBox 网盘授权、番茄双页阅读、便携数据迁移及桌面设置改进。
+- **同步范围**：采用 v0.3.6 对 MyInstagram 内置模式的移除。沿用 JuStream 的直连网络、固定窄栏、频道布局和三平台发布流程。MyTV 独立代理开关及其代理回退依赖未合入。红果桌面端将 60% 预缓冲与上游的切集衔接结合，Android TV 保留 60% 队列预缓冲。客厅伴侣继续从源码构建。
 
 ## 本仓库改动记录
 

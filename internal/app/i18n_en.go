@@ -6,6 +6,7 @@ package app
 var enText = map[string]string{
 	"此平台已不支持": "This platform is no longer supported",
 	"已在下载列表中": "Already in downloads",
+	"下载列表":    "Downloads",
 	"%d-%d季":  "Seasons %d-%d",
 	"TikTok 与 YouTube 自动加载多语言字幕":                          "Automatically load multilingual subtitles for TikTok and YouTube",
 	"切换到其他程序时的播放行为（小窗仅抖音、TikTok、红果与 B 站支持）":               "Playback behavior when switching to another app (mini player supported on Douyin, TikTok, Hongguo, and Bilibili)",
@@ -2145,9 +2146,9 @@ var enText = map[string]string{
 	"已推荐给朋友":    "Recommended to friends",
 	"已取消推荐":     "Recommendation removed",
 	// video_rotation.go
-	"旋转画面 · %d°（右键设置保持角度）": "Rotate · %d° (right-click to keep the angle)",
+	"旋转画面 · %d°（长按锁定角度）":   "Rotate · %d° (hold to lock the angle)",
+	"旋转画面 · %d°（已锁定，长按解锁）": "Rotate · %d° (locked, hold to unlock)",
 	"旋转画面": "Rotate",
-	"保持角度": "Keep angle",
 	// watched.go
 	"观看历史: %v": "Watch history: %v",
 	"no author ID (%q), or already in 观看历史: pick another video": "no author ID (%q), or already in Watch history: pick another video",
@@ -3669,6 +3670,7 @@ var enText = map[string]string{
 	"付费视频：未购买可能只能试看一部分":                 "Paid video: without buying it you may only get a preview",
 	"试看结束：%s":     "Preview over: %s",
 	"迷你进度条":       "Mini progress bar", // #335
+	"预览画面":        "Preview frame",
 	"登录网页账号":      "Sign in on web",
 	"配置外部解析 / 书源": "Configure sidecar / sources",
 	"本章完":         "End of chapter",

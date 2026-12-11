@@ -136,7 +136,7 @@ func (a *app) companionProfileDir() string {
 	if a.settingsFile != "" {
 		return filepath.Dir(a.settingsFile)
 	}
-	dir, err := os.UserConfigDir()
+	dir, err := appUserConfigDir()
 	if err != nil {
 		return ""
 	}
