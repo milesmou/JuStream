@@ -39,6 +39,7 @@ type streamPlayer struct {
 	hasPos               bool
 	room                 bool // Douyin live room with automatic reconnection
 	lastPictures         uint64
+	expectPicture        bool
 	// MYDOUYIN_VIDEO_DIAG: whether the picture was ready, and when the
 	// position last moved on.
 	diagReady bool
@@ -267,6 +268,7 @@ func (p *streamPlayer) diag(now time.Time, ready, buffering, mustAdvance bool, p
 // new one is playing, though the position stands where a seek Media
 // Foundation never confirmed holds it (#310).
 func (p *streamPlayer) watchState(now time.Time, ready, buffering, mustAdvance bool, pos time.Duration, pictures uint64) {
+	p.expectPicture = ready && !buffering && mustAdvance && !p.paused
 	advancing := p.hasPos && pos != p.lastPos
 	p.lastPos, p.hasPos = pos, true
 	newPicture := pictures != p.lastPictures

@@ -147,6 +147,7 @@ type hgPlayer struct {
 	paused          bool
 	resume          time.Duration
 	lastAt          time.Duration
+	pictureWatch    hgPictureWatch
 	seekTarget      time.Duration
 	seeking         bool
 	seekWait        seekWait
@@ -588,6 +589,7 @@ func (hp *hgPlayer) seekMedia(t time.Duration) {
 	if hp == nil {
 		return
 	}
+	hp.pictureWatch.since = time.Time{}
 	if hp.pl.live != nil {
 		hp.pl.live.Seek(t)
 	}
@@ -1458,6 +1460,7 @@ func (a *app) hgActivateLoadedPlayer(hp *hgPlayer, ep hg.Episode, pb hg.Playback
 	hp.pb, hp.nextRendition, hp.readerRetry = pb, nextRendition, readerRetry
 	hp.releaseHold()
 	hp.pl = pl
+	hp.pictureWatch = hgPictureWatch{}
 	if videoPictureReady(pl.vp) {
 		hp.seamlessSwitch = false
 	}
@@ -1936,18 +1939,61 @@ func (a *app) hgTick(hp *hgPlayer, at, dur time.Duration) {
 	a.hgTickAt(hp, at, dur, time.Now())
 }
 
+// Media Foundation's audio clock can keep running on a frozen picture.
+// Sample only draws (streamPlayer.watch), never background progress ticks.
+type hgPictureWatch struct {
+	since, lastDraw time.Time
+	start           time.Duration
+	pictures        uint64
+	recovered       bool
+}
+
+func (w *hgPictureWatch) frozen(draw time.Time, pictures uint64, pos time.Duration) bool {
+	if pictures != w.pictures {
+		w.pictures, w.recovered = pictures, false
+		w.since = time.Time{}
+	}
+	if w.since.IsZero() || draw.Sub(w.lastDraw) > time.Second || draw.Before(w.lastDraw) || pos < w.start {
+		w.since, w.start = draw, pos
+	}
+	w.lastDraw = draw
+	return draw.Sub(w.since) >= 2*time.Second && pos-w.start >= time.Second
+}
+
+func (hp *hgPlayer) pictureFrozen(now time.Time, at, dur time.Duration) bool {
+	p, ok := hp.pl.vp.(*streamPlayer)
+	if !ok || p.engine == nil || !p.expectPicture || p.lastPictures == 0 || hp.paused ||
+		hp.loading || hp.seeking || hp.dragging || (dur > 0 && at >= dur-time.Second) ||
+		now.Sub(p.lastUpdate) > time.Second {
+		hp.pictureWatch.since = time.Time{}
+		return false
+	}
+	return hp.pictureWatch.frozen(p.lastUpdate, p.lastPictures, p.lastPos)
+}
+
 func (a *app) hgTickAt(hp *hgPlayer, at, dur time.Duration, now time.Time) {
 	h := a.hg
 	if h == nil || hp == nil || hp.pl.vp == nil || hp.finished {
 		return
 	}
+	perr := hp.pl.vp.Err()
+	frozen := perr == nil && hp.pictureFrozen(now, at, dur)
+	if frozen && !hp.pictureWatch.recovered {
+		hp.pictureWatch.recovered = true
+		media.VideoDiagf("hongguo: picture stalled at %v, resyncing", at)
+		hp.seekMedia(at)
+		return
+	}
 	// Media Engine can report a codec failure after opening the URL. Retry
 	// that encoding with Source Reader before trying a different rendition.
-	if perr := hp.pl.vp.Err(); !hp.loading && perr != nil && !errors.Is(perr, io.EOF) {
+	if !hp.loading && ((perr != nil && !errors.Is(perr, io.EOF)) || (frozen && !hp.autoRetried)) {
 		info := hgClassifyPlaybackError(hp.pb, perr)
 		var cached *hg.Playback
 		var start hgPlaybackStart
 		switch {
+		case frozen:
+			media.VideoDiagf("hongguo: picture still stalled at %v, reopening", at)
+			hp.autoRetried = true
 		case info.UnsupportedCodec != "":
 			return
 		case hgSourceReaderError(info.Code) && hp.readerRetry != nil:
